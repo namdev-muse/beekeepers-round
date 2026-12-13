@@ -1,4 +1,4 @@
-/* The Beekeeper's Round v0.2.0 — custom apiary UI kit.
+/* The Beekeeper's Round v0.3.0 — custom apiary UI kit.
    Cream ledger paper, weathered hive timber, amber wax seals,
    sage and terracotta. Nothing here is a stock panel: panels are
    ledger sheets pinned in a timber frame, buttons are wax seals
@@ -298,4 +298,36 @@ body.contrast .hud-rail { background: #3a2a12; }
   h1 { font-size: 2.2em; }
   .menu-blurb { margin-bottom: 12px; }
   .panel { padding: 18px 24px; }
+}
+
+/* ---------- M3 feel: pulses, shakes, stamps, transitions ---------- */
+.overlay.open { animation: overlay-in 0.3s ease; }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+#hud-turns-left.pulse, #hud-targets.pulse { animation: hud-pulse 0.38s ease; display: inline-block; }
+@keyframes hud-pulse {
+  0% { transform: scale(1); } 35% { transform: scale(1.28); } 100% { transform: scale(1); }
+}
+#hud-turns-left.low { animation: low-throb 0.9s ease-in-out infinite; }
+@keyframes low-throb { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+#ledger.shake { animation: ledger-shake 0.4s ease; }
+@keyframes ledger-shake {
+  0%, 100% { transform: rotate(0.6deg) translateX(0); }
+  25% { transform: rotate(0.6deg) translateX(-5px); }
+  55% { transform: rotate(0.6deg) translateX(5px); }
+  80% { transform: rotate(0.6deg) translateX(-3px); }
+}
+.pop.retreat { color: var(--terracotta); }
+.rank-badge.stamp { animation: rank-stamp 0.55s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes rank-stamp {
+  0% { transform: scale(2.1) rotate(-9deg); opacity: 0; }
+  55% { transform: scale(0.92) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.intro.show span { animation: intro-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); display: inline-block; }
+@keyframes intro-in {
+  from { transform: translateY(14px) scale(0.92); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .rank-badge, .intro.show span, #hud-turns-left.low { animation: none; }
 }

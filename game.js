@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.2.0 — 3D honeycomb routing puzzle.
+// The Beekeeper's Round v0.3.0 — 3D honeycomb routing puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. The sim lives
 // in physics.js (pure, deterministic); this file owns the apiary
 // scene, the comb board, input, juice and the ledger UI.
@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import {
   VERSION, LEVELS, levelById, createGame, applyAction, scoreFor,
-  rankFor, rotatableCells, targetCells, cellDef,
+  rankFor, rotatableCells, targetCells, cellDef, DIRS, liveMask, cellKey,
 } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +49,8 @@ const settings = save.settings;
 // ------------------------------------------------------------------
 let audioCtx = null;
 let masterGain = null;
+let humOsc = null;
+let humGain = null;
 let musicTimer = null;
 let musicStep = 0;
 function ensureAudio() {
@@ -61,6 +63,18 @@ function ensureAudio() {
     masterGain = audioCtx.createGain();
     masterGain.gain.value = settings.muted ? 0 : settings.volume / 100;
     masterGain.connect(audioCtx.destination);
+    // Ambient bee hum: a soft sawtooth whose pitch and swell lift
+    // as more cells drink — the apiary itself reports progress.
+    humOsc = audioCtx.createOscillator();
+    humOsc.type = 'sawtooth';
+    humOsc.frequency.value = 98;
+    const humFilter = audioCtx.createBiquadFilter();
+    humFilter.type = 'lowpass';
+    humFilter.frequency.value = 420;
+    humGain = audioCtx.createGain();
+    humGain.gain.value = 0;
+    humOsc.connect(humFilter).connect(humGain).connect(masterGain);
+    humOsc.start();
     startMusic();
   } catch { audioCtx = null; }
 }
@@ -78,15 +92,50 @@ function tone(freq, dur, { type = 'sine', gain = 0.16, slideTo = null, delay = 0
   osc.start(t0);
   osc.stop(t0 + dur + 0.05);
 }
-function knock() {
+// Each numbered cell knocks at its own pentatonic pitch, so a
+// route played by ear climbs the scale as it crosses the comb.
+const KNOCK_SCALE = [196, 220, 247, 294, 330, 392, 440, 494];
+function knock(cellIdx = 0) {
   if (!audioCtx || !settings.sfx) return;
-  tone(190, 0.11, { type: 'triangle', gain: 0.22, slideTo: 95 });
-  tone(720, 0.05, { type: 'sine', gain: 0.05 });
+  const f = KNOCK_SCALE[Math.max(0, Math.min(7, cellIdx))];
+  tone(f, 0.12, { type: 'triangle', gain: 0.22, slideTo: f * 0.52 });
+  tone(f * 3.8, 0.045, { type: 'sine', gain: 0.045 });
+  tone(f * 2, 0.07, { type: 'sine', gain: 0.06, delay: 0.012 });
+}
+function settleClick(cellIdx = 0) {
+  const f = KNOCK_SCALE[Math.max(0, Math.min(7, cellIdx))];
+  tone(f * 1.5, 0.06, { type: 'triangle', gain: 0.09, slideTo: f });
+}
+function retreatTone() {
+  tone(392, 0.28, { type: 'sine', gain: 0.1, slideTo: 262 });
+  tone(262, 0.34, { type: 'sine', gain: 0.07, slideTo: 196, delay: 0.09 });
+}
+let lastHoverTick = 0;
+function hoverTick() {
+  const now = performance.now();
+  if (!audioCtx || now - lastHoverTick < 80) return;
+  lastHoverTick = now;
+  tone(880, 0.035, { type: 'sine', gain: 0.025 });
+}
+function warningTick(left) {
+  tone(left <= 1 ? 1175 : 880, 0.14, { type: 'triangle', gain: 0.11 });
+  tone(left <= 1 ? 1175 : 880, 0.14, { type: 'triangle', gain: 0.08, delay: 0.16 });
+}
+function updateHum() {
+  if (!audioCtx || !humGain) return;
+  const t = audioCtx.currentTime;
+  const on = settings.sfx && !settings.muted;
+  const fed = state ? state.targets : 0;
+  const gain = !on ? 0 : screen === 'complete' ? 0.028
+    : screen === 'playing' ? 0.011 + fed * 0.007 : 0.008;
+  humGain.gain.setTargetAtTime(gain, t, 0.4);
+  humOsc.frequency.setTargetAtTime(98 + fed * 13, t, 0.4);
 }
 function humLift(targets) {
   const base = 262 * Math.pow(1.335, targets);
-  tone(base, 0.5, { type: 'sine', gain: 0.13, slideTo: base * 1.5 });
-  tone(base * 2, 0.4, { type: 'sine', gain: 0.05, slideTo: base * 3, delay: 0.05 });
+  [1, 1.25, 1.5].forEach((m, i) =>
+    tone(base * m, 0.42, { type: 'sine', gain: 0.11, delay: i * 0.07 }));
+  tone(base * 2, 0.4, { type: 'sine', gain: 0.045, slideTo: base * 3, delay: 0.16 });
 }
 function buzz() {
   tone(98, 0.22, { type: 'square', gain: 0.07, slideTo: 82 });
@@ -123,6 +172,7 @@ function startMusic() {
 }
 function applyAudioSettings() {
   if (masterGain) masterGain.gain.value = settings.muted ? 0 : settings.volume / 100;
+  updateHum();
   $('btn-mute').textContent = settings.muted ? 'Sound: off' : 'Sound: on';
   $('btn-mute-hud').textContent = settings.muted ? '✕' : '♪';
 }
@@ -403,7 +453,7 @@ const bees = [];
     g.scale.setScalar(0.72);
     world.add(g);
     bees.push({
-      g, wings,
+      g, wings, gather: null, scatter: 0, gcx: null, gcy: null,
       cx: Math.sin(i * 2.4) * 7.5, cy: 0.2 + (i % 5) * 0.7, cz: 0.2 - (i % 4) * 0.9,
       rx: 1.6 + (i % 4) * 0.7, rz: 0.9 + (i % 3) * 0.5,
       speed: 0.35 + (i % 5) * 0.09, phase: i * 1.37,
@@ -450,6 +500,40 @@ function stepPollen(dt) {
 }
 for (let i = 0; i < POLLEN_N; i++) pollenPos[i * 3 + 1] = -50;
 
+// Honey ring shockwaves: a flat amber ring that expands and fades
+// where a cell connects — impact you can read in one still frame.
+const rings = [];
+{
+  const ringGeo = new THREE.RingGeometry(0.42, 0.55, 36);
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+      color: 0xf5a623, transparent: true, opacity: 0, depthWrite: false,
+      side: THREE.DoubleSide,
+    }));
+    m.visible = false;
+    scene.add(m);
+    rings.push({ m, t: 1 });
+  }
+}
+let ringCursor = 0;
+function spawnRing(x, y, z = 0.62, big = false) {
+  const r = rings[ringCursor];
+  ringCursor = (ringCursor + 1) % rings.length;
+  r.m.position.set(x, y, z);
+  r.t = 0;
+  r.big = big;
+  r.m.visible = true;
+}
+function stepRings(dt) {
+  for (const r of rings) {
+    if (r.t >= 1) { r.m.visible = false; continue; }
+    r.t = Math.min(1, r.t + dt / (r.big ? 0.85 : 0.55));
+    const e = 1 - Math.pow(1 - r.t, 3);
+    r.m.scale.setScalar(0.5 + e * (r.big ? 3.4 : 2.1));
+    r.m.material.opacity = (1 - r.t) * 0.85;
+  }
+}
+
 // ------------------------------------------------------------------
 // Comb board: timber hive frame + hexagonal cells with channels
 // ------------------------------------------------------------------
@@ -482,6 +566,32 @@ hubGeo.rotateX(Math.PI / 2);
 const pinGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.2, 12);
 pinGeo.rotateX(Math.PI / 2);
 const nailGeo = new THREE.SphereGeometry(0.05, 8, 6);
+
+// Brass number badges: the key that turns each cell, stamped on
+// the comb itself so keyboard play is legible at a glance.
+const badgeTexCache = new Map();
+function badgeTexture(n) {
+  if (badgeTexCache.has(n)) return badgeTexCache.get(n);
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2);
+  const grad = g.createRadialGradient(46, 42, 8, 64, 64, 60);
+  grad.addColorStop(0, '#ffd97a'); grad.addColorStop(0.6, '#e39a1e');
+  grad.addColorStop(1, '#b96f0d');
+  g.fillStyle = grad; g.fill();
+  g.lineWidth = 6; g.strokeStyle = '#7a4a08'; g.stroke();
+  g.fillStyle = '#4a2c05';
+  g.font = '800 64px Georgia, serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(n), 64, 68);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  badgeTexCache.set(n, tex);
+  return tex;
+}
+const hitGeo = new THREE.CircleGeometry(R * 1.04, 6);
+const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
 function cellFaceMat(cell) {
   if (cell.kind === 'entrance') return MAT.entrance;
@@ -544,6 +654,7 @@ function buildBoard(level) {
     board.add(leg);
   });
 
+  const rotIndex = new Map(rotatableCells(level).map((c, i) => [c.id, i]));
   for (const cell of level.cells) {
     const { x, y } = axialXY(cell.q, cell.r);
     const group = new THREE.Group();
@@ -631,12 +742,32 @@ function buildBoard(level) {
       group.add(crack);
     }
 
+    // Fat non-rotating hit proxy: taps land on the cell you aimed
+    // at even while its neighbour is mid-turn.
+    const hit = new THREE.Mesh(hitGeo, hitMat);
+    hit.rotation.z = Math.PI / 2;
+    hit.position.z = 0.5;
+    hit.userData.cellId = cell.id;
+    group.add(hit);
+    if (cell.rotatable) {
+      const badge = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.34, 0.34),
+        new THREE.MeshBasicMaterial({
+          map: badgeTexture(rotIndex.get(cell.id) + 1), transparent: true,
+        }));
+      badge.position.set(R * 0.58, -R * 0.62, 0.56);
+      group.add(badge);
+    }
+
     board.add(group);
     cellViews.set(cell.id, {
-      group, spinner, arms, cell, x, y,
+      group, spinner, arms, cell, x, y, hit,
+      idx: rotIndex.has(cell.id) ? rotIndex.get(cell.id) : -1,
       rotZ: -cell.rot * Math.PI / 3,
       targetRotZ: -cell.rot * Math.PI / 3,
-      pop: 0,
+      pop: 0, wiggle: 0, lift: 0,
+      tween: null, tweenQueue: [],
+      wet: false, wetAt: -1, drainAt: -1, flowPulse: 0,
     });
     spinner.rotation.z = -cell.rot * Math.PI / 3;
   }
@@ -652,10 +783,16 @@ function buildBoard(level) {
     new THREE.LineBasicMaterial({ color: 0xb96f0d, linewidth: 2 }));
   selectionRing.position.z = 0.55;
   board.add(selectionRing);
+  hoverRing = new THREE.Line(ringGeo.clone(),
+    new THREE.LineBasicMaterial({ color: 0x57744a, linewidth: 2 }));
+  hoverRing.position.z = 0.58;
+  hoverRing.visible = false;
+  board.add(hoverRing);
 
   fitCamera();
 }
 let selectionRing = null;
+let hoverRing = null;
 
 function fitCamera() {
   const aspect = window.innerWidth / window.innerHeight;
@@ -677,7 +814,13 @@ let state = createGame(level);
 let selectedIdx = 0;
 let trauma = 0;
 let lastFeedback = '';
-const feedbackCounts = { rotations: 0, denials: 0, connects: 0, wins: 0, fails: 0 };
+let elapsed = 0;
+let hoveredId = null;
+let prevConnected = new Set();
+let prevHud = { left: null, targets: null };
+const feedbackCounts = {
+  rotations: 0, denials: 0, connects: 0, retreats: 0, wins: 0, fails: 0,
+};
 
 function selectedCell() {
   const cells = rotatableCells(level);
@@ -709,10 +852,10 @@ function intro(text) {
   clearTimeout(introTimer);
   introTimer = setTimeout(() => $('intro').classList.remove('show'), 2100);
 }
-function pop(text, worldX, worldY) {
+function pop(text, worldX, worldY, cls = '') {
   const v = new THREE.Vector3(worldX, worldY, 0.6).project(camera);
   const el = document.createElement('span');
-  el.className = 'pop';
+  el.className = `pop ${cls}`;
   el.textContent = text;
   el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
   el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
@@ -733,6 +876,13 @@ function refreshHud() {
   tEl.textContent = `Fed ${state.targets}/${targets.length}`;
   tEl.classList.toggle('fed', state.targets === targets.length);
   $('hud-score').textContent = `${scoreFor(level, state)} pts`;
+  const pulse = (el) => {
+    el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+  };
+  if (prevHud.left !== null && prevHud.left !== left) pulse(leftEl);
+  if (prevHud.targets !== null && prevHud.targets !== state.targets) pulse(tEl);
+  prevHud = { left, targets: state.targets };
+  updateHum();
   $('hud-bar').style.width = `${(left / level.budget) * 100}%`;
   $('hud-par-marker').style.left = `${((level.budget - level.par) / level.budget) * 100}%`;
   $('hint').textContent = level.hint;
@@ -744,13 +894,65 @@ function refreshHud() {
   $('ledger-rows').innerHTML = rows;
 }
 
-function refreshChannels() {
+// BFS distance from the entrance across mutually open channels,
+// so new honey can light cell-by-cell along its actual route.
+function flowDistances() {
+  const byKey = new Map(level.cells.map((c) => [cellKey(c.q, c.r), c]));
+  const entrance = level.cells.find((c) => c.kind === 'entrance');
+  const dist = new Map();
+  if (!entrance) return dist;
+  dist.set(entrance.id, 0);
+  const queue = [entrance];
+  while (queue.length) {
+    const cell = queue.shift();
+    const mask = liveMask(cell, state.rots);
+    for (let d = 0; d < 6; d++) {
+      if (!(mask & (1 << d))) continue;
+      const next = byKey.get(cellKey(cell.q + DIRS[d].q, cell.r + DIRS[d].r));
+      if (!next || dist.has(next.id)) continue;
+      if (!(liveMask(next, state.rots) & (1 << ((d + 3) % 6)))) continue;
+      dist.set(next.id, dist.get(cell.id) + 1);
+      queue.push(next);
+    }
+  }
+  return dist;
+}
+
+function setWet(view, wet) {
+  view.wet = wet;
+  const mat = wet ? MAT.channelWet : MAT.channelDry;
+  view.arms.forEach((arm) => { arm.material = mat; });
+}
+
+// Honey arrives as a wave along the route (staggered by BFS
+// distance) and retreats the instant a channel breaks — cause
+// and effect readable in under a second. Bees gather at fed cells.
+function refreshChannels(instant = false) {
   const connected = new Set(state.connected);
+  const dist = flowDistances();
   for (const view of cellViews.values()) {
     const wet = connected.has(view.cell.id);
-    const mat = wet ? MAT.channelWet : MAT.channelDry;
-    view.arms.forEach((arm) => { arm.material = mat; });
+    if (instant) {
+      view.wetAt = -1; view.drainAt = -1;
+      setWet(view, wet);
+    } else if (wet && !prevConnected.has(view.cell.id)) {
+      view.wetAt = elapsed + (dist.get(view.cell.id) || 0) * 0.085;
+      view.drainAt = -1;
+    } else if (!wet && prevConnected.has(view.cell.id)) {
+      view.wetAt = -1;
+      setWet(view, false);
+    }
   }
+  prevConnected = connected;
+  const fedViews = targetCells(level)
+    .filter((t) => connected.has(t.id))
+    .map((t) => cellViews.get(t.id))
+    .filter(Boolean);
+  bees.forEach((bee, i) => {
+    const v = fedViews.length && i < fedViews.length * 3
+      ? fedViews[i % fedViews.length] : null;
+    bee.gather = v ? { x: v.x, y: v.y } : null;
+  });
 }
 
 function buildHiveCards() {
@@ -779,8 +981,10 @@ function startLevel(id) {
   state = createGame(level);
   selectedIdx = 0;
   screen = 'playing';
+  if (document.activeElement) document.activeElement.blur();
+  bees.forEach((bee) => { bee.scatter = 0; });
   buildBoard(level);
-  refreshChannels();
+  refreshChannels(true);
   refreshHud();
   setHudVisible(true);
   showOverlay(null);
@@ -793,7 +997,7 @@ function toMenu() {
   level = LEVELS[0];
   state = createGame(level);
   buildBoard(level);
-  refreshChannels();
+  refreshChannels(true);
   setHudVisible(false);
   buildHiveCards();
   showOverlay('screen-menu');
@@ -816,18 +1020,34 @@ function endRound() {
       $('flash').classList.add('on');
       setTimeout(() => $('flash').classList.remove('on'), 140);
     }
-    for (const t of targetCells(level)) {
+    targetCells(level).forEach((t, i) => {
       const v = cellViews.get(t.id);
-      if (v) burst(v.x, v.y, 0.7, 60, 2.1);
-    }
+      if (!v) return;
+      setTimeout(() => {
+        burst(v.x, v.y, 0.7, 60, 2.1);
+        spawnRing(v.x, v.y, 0.66, true);
+      }, i * 160);
+    });
     $('complete-title').textContent = 'The frame is fed';
     $('complete-rank').textContent = rank;
     $('complete-line').textContent =
       `Every cell drinking in ${state.turns} turns (par ${level.par}). ` +
       (rank === 'S' ? 'The queen herself could not have turned it cleaner.' :
        rank === 'A' ? 'A tidy round, keeper.' : 'Fed is fed — the bees approve.');
-    $('complete-score').textContent = `${score} pts`;
+    const scoreEl = $('complete-score');
+    const t0 = performance.now();
+    const countUp = () => {
+      const k = Math.min(1, (performance.now() - t0) / 750);
+      scoreEl.textContent = `${Math.round(score * (1 - Math.pow(1 - k, 3)))} pts`;
+      if (k < 1 && screen === 'complete') requestAnimationFrame(countUp);
+    };
+    requestAnimationFrame(countUp);
+    const rankEl = $('complete-rank');
+    rankEl.classList.remove('stamp'); void rankEl.offsetWidth;
+    rankEl.classList.add('stamp');
     $('btn-next').textContent = level.id >= LEVELS.length ? 'Back to the round list' : 'Next frame';
+    // On the final frame btn-next IS the way back — no duplicate.
+    $('btn-menu-complete').classList.toggle('hidden', level.id >= LEVELS.length);
     screen = 'complete';
     setTimeout(() => { if (screen === 'complete') showOverlay('screen-complete'); }, 850);
   } else {
@@ -843,6 +1063,12 @@ function endRound() {
     $('gameover-title').textContent = 'The round is spent';
     $('gameover-line').textContent = reasons[state.failReason] || reasons['budget-spent'];
     $('gameover-score').textContent = `${score} pts · fed ${state.targets}/${targetCells(level).length}`;
+    // The honey drains back out of the comb and the bees scatter.
+    const dist = flowDistances();
+    for (const view of cellViews.values()) {
+      if (view.wet) view.drainAt = elapsed + 0.25 + (dist.get(view.cell.id) || 0) * 0.07;
+    }
+    bees.forEach((bee) => { bee.gather = null; bee.scatter = 1; });
     screen = 'gameover';
     setTimeout(() => { if (screen === 'gameover') showOverlay('screen-gameover'); }, 700);
   }
@@ -852,12 +1078,18 @@ function endRound() {
 function doAction(action) {
   if (screen !== 'playing') return { ok: false, denial: 'hive-ended' };
   ensureAudio();
+  const fedBefore = targetCells(level).filter((t) => state.connected.includes(t.id));
   const result = applyAction(level, state, action);
   if (!result.ok) {
     feedbackCounts.denials++;
     lastFeedback = `denial:${result.denial}`;
     toast(result.message);
     buzz();
+    const view = action.cell ? cellViews.get(action.cell) : null;
+    if (view) view.wiggle = 1;
+    const ledger = $('ledger');
+    ledger.classList.remove('shake'); void ledger.offsetWidth;
+    ledger.classList.add('shake');
     if (settings.shake) trauma = Math.min(1, trauma + 0.16);
     return result;
   }
@@ -865,11 +1097,13 @@ function doAction(action) {
   if (action.type === 'rotate') {
     feedbackCounts.rotations++;
     lastFeedback = 'rotate';
-    knock();
     const view = cellViews.get(action.cell);
-    if (view) {
-      view.targetRotZ -= Math.PI / 3;
-      view.pop = 1;
+    knock(view ? view.idx : 0);
+    if (view) queueTurn(view);
+    const left = level.budget - state.turns;
+    if (state.status === 'playing' && left <= 3 && left > 0) {
+      warningTick(left);
+      if (left === 3) toast('Three turns of daylight left on this frame.');
     }
     const idx = rotatableCells(level).findIndex((c) => c.id === action.cell);
     if (idx >= 0) selectedIdx = idx;
@@ -887,12 +1121,30 @@ function doAction(action) {
       }
     }
   }
+  const fedAfter = new Set(
+    targetCells(level).filter((t) => state.connected.includes(t.id)).map((t) => t.id));
+  for (const t of fedBefore) {
+    if (!fedAfter.has(t.id)) {
+      feedbackCounts.retreats++;
+      lastFeedback = 'retreat';
+      retreatTone();
+      const view = cellViews.get(t.id);
+      if (view) pop(`${t.label} thirsty again`, view.x, view.y + 0.8, 'retreat');
+    }
+  }
   refreshChannels();
   refreshHud();
   if (state.status !== 'playing') endRound();
   return result;
 }
 
+// Turns queue per cell and play as distinct 60-degree tweens, so
+// rapid taps never blur into the wrong cell visually.
+function queueTurn(view) {
+  view.targetRotZ -= Math.PI / 3;
+  view.tweenQueue.push(view.targetRotZ);
+  view.pop = 1;
+}
 function rotateCell(id) { return doAction({ type: 'rotate', cell: id }); }
 
 // ------------------------------------------------------------------
@@ -904,6 +1156,16 @@ let downAt = null;
 renderer.domElement.addEventListener('pointerdown', (ev) => {
   downAt = { x: ev.clientX, y: ev.clientY };
 });
+const hoverPointer = { x: -10, y: -10, active: false };
+renderer.domElement.addEventListener('pointermove', (ev) => {
+  hoverPointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
+  hoverPointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+  hoverPointer.active = true;
+});
+renderer.domElement.addEventListener('pointerleave', () => {
+  hoverPointer.active = false;
+  hoveredId = null;
+});
 renderer.domElement.addEventListener('pointerup', (ev) => {
   if (!downAt) return;
   const moved = Math.hypot(ev.clientX - downAt.x, ev.clientY - downAt.y);
@@ -912,13 +1174,15 @@ renderer.domElement.addEventListener('pointerup', (ev) => {
   pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hexes = [...cellViews.values()].map((v) => v.spinner.children[0]);
-  const hits = raycaster.intersectObjects(hexes, false);
+  const proxies = [...cellViews.values()].map((v) => v.hit);
+  const hits = raycaster.intersectObjects(proxies, false);
   if (hits.length) rotateCell(hits[0].object.userData.cellId);
 });
 
 window.addEventListener('keydown', (ev) => {
   const key = ev.key.toLowerCase();
+  // Holding a key down must not spam turns — one tap, one turn.
+  if (ev.repeat && (key === 'enter' || key === ' ' || (key >= '1' && key <= '8'))) return;
   if (key === 'm') { toggleMute(); return; }
   if (screen === 'playing') {
     const cells = rotatableCells(level);
@@ -966,6 +1230,12 @@ function toggleMute() {
   applyAudioSettings();
   toast(settings.muted ? 'Sound off — the bees hum on regardless.' : 'Sound on.');
 }
+
+document.addEventListener('pointerover', (ev) => {
+  if (ev.target.closest && ev.target.closest('.btn, .hive-card, .chip, .icon-btn')) {
+    hoverTick();
+  }
+});
 
 // ------------------------------------------------------------------
 // UI wiring
@@ -1042,7 +1312,7 @@ renderer.domElement.addEventListener('webglcontextlost', (ev) => {
 });
 renderer.domElement.addEventListener('webglcontextrestored', () => {
   buildBoard(level);
-  refreshChannels();
+  refreshChannels(true);
 });
 
 // ------------------------------------------------------------------
@@ -1050,19 +1320,27 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
 // trauma shake written to a camera offset only.
 // ------------------------------------------------------------------
 const clock = new THREE.Clock();
-let elapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
 
   for (const bee of bees) {
-    const t = elapsed * bee.speed + bee.phase;
-    const x = bee.cx + Math.cos(t) * bee.rx;
-    const z = bee.cz + Math.sin(t * 1.31) * bee.rz;
-    const y = bee.cy + Math.sin(t * 2.3) * 0.32;
-    const nx = bee.cx + Math.cos(t + 0.05) * bee.rx;
-    const nz = bee.cz + Math.sin((t + 0.05) * 1.31) * bee.rz;
+    const t = elapsed * bee.speed * (1 + bee.scatter * 1.6) + bee.phase;
+    // Gathered bees orbit the fed cell they are tending; the
+    // orbit centre glides there instead of teleporting.
+    const wantX = bee.gather ? bee.gather.x : bee.cx + bee.scatter * Math.sign(bee.cx || 1) * 3;
+    const wantY = bee.gather ? bee.gather.y : bee.cy + bee.scatter * 1.6;
+    if (bee.gcx === null) { bee.gcx = bee.cx; bee.gcy = bee.cy; }
+    bee.gcx += (wantX - bee.gcx) * Math.min(1, dt * 1.8);
+    bee.gcy += (wantY - bee.gcy) * Math.min(1, dt * 1.8);
+    bee.scatter = Math.max(0, bee.scatter - dt * 0.25);
+    const orbitR = bee.gather ? 0.55 : 1;
+    const x = bee.gcx + Math.cos(t) * bee.rx * orbitR;
+    const z = (bee.gather ? 1.15 : bee.cz) + Math.sin(t * 1.31) * bee.rz * orbitR;
+    const y = bee.gcy + Math.sin(t * 2.3) * 0.32;
+    const nx = bee.gcx + Math.cos(t + 0.05) * bee.rx * orbitR;
+    const nz = (bee.gather ? 1.15 : bee.cz) + Math.sin((t + 0.05) * 1.31) * bee.rz * orbitR;
     bee.g.position.set(x, y, z);
     bee.g.rotation.y = Math.atan2(-(nz - z), nx - x);
     bee.g.rotation.z = Math.sin(t * 3.1) * 0.16;
@@ -1075,19 +1353,85 @@ function animate() {
     if (cloud.position.x > 22) cloud.position.x = -22;
   });
 
-  // Cell rotation tweens with a small overshoot settle + pop scale.
+  // Hover preview: the cell under the cursor lifts and rings in
+  // sage — preview before commit, never an oracle.
+  if (screen === 'playing' && hoverPointer.active) {
+    pointer.set(hoverPointer.x, hoverPointer.y);
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(
+      [...cellViews.values()].map((v) => v.hit), false);
+    hoveredId = hits.length ? hits[0].object.userData.cellId : null;
+  } else if (screen !== 'playing') {
+    hoveredId = null;
+  }
+  renderer.domElement.style.cursor = hoveredId ? 'pointer' : '';
+  if (hoverRing) {
+    const hv = hoveredId ? cellViews.get(hoveredId) : null;
+    hoverRing.visible = !!hv && screen === 'playing';
+    if (hv) {
+      hoverRing.position.x = hv.x;
+      hoverRing.position.y = hv.y;
+      hoverRing.scale.setScalar(1.06 + Math.sin(elapsed * 5) * 0.02);
+    }
+  }
+
+  // Cell turns: queued 60-degree tweens, easeOutBack overshoot,
+  // a lift toward the keeper mid-turn, settle click on landing.
   for (const view of cellViews.values()) {
-    const diff = view.targetRotZ - view.rotZ;
-    if (Math.abs(diff) > 0.0005) {
-      view.rotZ += diff * Math.min(1, dt * 13);
+    if (!view.tween && view.tweenQueue.length) {
+      view.tween = { from: view.rotZ, to: view.tweenQueue.shift(), t: 0, dur: 0.27 };
+    }
+    let liftZ = 0;
+    if (view.tween) {
+      const tw = view.tween;
+      tw.t += dt / tw.dur;
+      const k = Math.min(1, tw.t);
+      const c = 1.35;
+      const ease = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);
+      view.rotZ = tw.from + (tw.to - tw.from) * ease;
       view.spinner.rotation.z = view.rotZ;
+      liftZ = Math.sin(k * Math.PI) * 0.24;
+      if (tw.t >= 1) {
+        view.rotZ = tw.to;
+        view.spinner.rotation.z = tw.to;
+        view.tween = null;
+        if (!view.tweenQueue.length) settleClick(view.idx);
+      }
+    }
+    const wantLift = hoveredId === view.cell.id && view.cell.rotatable ? 0.13 : 0;
+    view.lift += (wantLift - view.lift) * Math.min(1, dt * 12);
+    view.group.position.z = liftZ + view.lift;
+    if (view.wiggle > 0) {
+      view.wiggle = Math.max(0, view.wiggle - dt * 3.2);
+      view.group.position.x = view.x +
+        Math.sin(view.wiggle * Math.PI * 5) * 0.055 * view.wiggle;
+    } else {
+      view.group.position.x = view.x;
     }
     if (view.pop > 0) {
       view.pop = Math.max(0, view.pop - dt * 4.2);
-      const s = 1 + Math.sin(view.pop * Math.PI) * 0.07;
-      view.group.scale.setScalar(s);
+      const sc = 1 + Math.sin(view.pop * Math.PI) * 0.07;
+      view.group.scale.setScalar(sc);
+    }
+    // Honey wave arrival / drain departure.
+    if (view.wetAt >= 0 && elapsed >= view.wetAt) {
+      view.wetAt = -1;
+      setWet(view, true);
+      view.flowPulse = 1;
+      burst(view.x, view.y, 0.62, 7, 0.8);
+      if (view.cell.kind === 'target') spawnRing(view.x, view.y);
+    }
+    if (view.drainAt >= 0 && elapsed >= view.drainAt) {
+      view.drainAt = -1;
+      setWet(view, false);
+    }
+    if (view.flowPulse > 0) {
+      view.flowPulse = Math.max(0, view.flowPulse - dt * 3);
+      const s2 = 1 + Math.sin(view.flowPulse * Math.PI) * 0.16;
+      view.arms.forEach((arm) => arm.scale.set(s2, s2, 1));
     }
   }
+  stepRings(dt);
   // Honey glow breathes so flow reads in a still frame and in motion.
   MAT.channelWet.emissiveIntensity = 0.78 + Math.sin(elapsed * 3.4) * 0.22;
 
@@ -1134,7 +1478,7 @@ function animate() {
 bindSettings();
 buildHiveCards();
 buildBoard(level);
-refreshChannels();
+refreshChannels(true);
 setHudVisible(false);
 showOverlay('screen-menu');
 animate();
@@ -1159,6 +1503,10 @@ window.__beekeepers = {
     connected: [...state.connected],
     rots: { ...state.rots },
     selected: selectedCell() ? selectedCell().id : null,
+    hovered: hoveredId,
+    beesGathered: bees.filter((b) => b.gather).length,
+    queuedTurns: [...cellViews.values()]
+      .reduce((n, v) => n + v.tweenQueue.length + (v.tween ? 1 : 0), 0),
     unlocked: save.unlocked,
     settings: { ...settings },
     feedback: { ...feedbackCounts },

@@ -5,17 +5,18 @@ are all askew: turn the comb cells one tap at a time and channel the
 honey from the hive entrance to every brood and flower cell — before
 your turns on the round run out.
 
-> **Status: v0.2.0 (M2), live.** Play it at
-> https://namdev-muse.github.io/beekeepers-round/ — first milestone
-> of a 12-hour sprint (game #43). Twelve hives on the round.
+> **Status: v0.3.0 (M3), live.** Play it at
+> https://namdev-muse.github.io/beekeepers-round/ — a 12-hour sprint
+> (game #43). Twelve hives on the round, feel & juice pass landed.
 
 ![Menu over the sunlit apiary](docs/screenshots/menu-1280x720.png)
 ![Honey flowing through the comb](docs/screenshots/gameplay-1280x720.png)
 
 ## How to play
 
-- **Turn** a comb cell 60° clockwise with one tap (or keys 1–8, or
-  arrows + Enter). Every tap is one turn.
+- **Turn** a comb cell 60° clockwise with one tap (or its stamped
+  brass number key 1–8, or arrows + Enter). Every tap is one turn;
+  the cell under your cursor lifts before you commit.
 - Honey flows from the **hive entrance** through channels that meet
   edge to edge. Glowing amber shows where the honey *is* — never
   where it should go.
