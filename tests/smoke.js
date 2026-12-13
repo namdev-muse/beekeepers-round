@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.1.0 — smoke tests for the pure sim:
+// The Beekeeper's Round v0.2.0 — smoke tests for the pure sim:
 // masks, connectivity, solver-certified pars, named denials,
 // scoring/ranks, and the seeded depth systems (nectar, wax seal,
 // season deadline, wasp leak) that M4 will bind into hives.
@@ -16,8 +16,19 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.1.0', VERSION === '0.1.0');
-check('three hives at M1', LEVELS.length === 3);
+check('version is 0.2.0', VERSION === '0.2.0');
+check('twelve hives at M2', LEVELS.length === 12);
+check('par strictly rises from hive 3 (14..23)',
+  LEVELS.slice(2).every((l, i, a) => i === 0 || l.par > a[i - 1].par) &&
+  LEVELS[2].par === 14 && LEVELS[11].par === 23,
+  LEVELS.map((l) => l.par).join('/'));
+check('teaching pair sits below the curve', LEVELS[0].par < LEVELS[1].par && LEVELS[1].par < LEVELS[2].par);
+check('every hive seeds the M4 systems inside its budget',
+  LEVELS.every((l) => l.seed && l.seed.nectar > l.par && l.seed.nectar < l.budget &&
+    l.seed.season > l.par && l.seed.season < l.budget && l.seed.seals >= 1));
+check('composition escalates: late hives carry 3+ targets and decoys',
+  LEVELS.slice(7).every((l) => targetCells(l).length >= 3 &&
+    l.cells.some((c) => c.kind === 'decoy')));
 check('six hex directions', DIRS.length === 6);
 check('opposite directions pair up',
   DIRS.every((d, i) => DIRS[(i + 3) % 6].q === -d.q && DIRS[(i + 3) % 6].r === -d.r));
@@ -102,7 +113,7 @@ for (const level of LEVELS) {
   }
   const decoyLevel = LEVELS[2];
   const rd = applyAction(decoyLevel, createGame(decoyLevel),
-    { type: 'rotate', cell: 'decoy-north' });
+    { type: 'rotate', cell: 'decoy-1' });
   check('denial fixed-cell on decoy frame', !rd.ok && rd.denial === 'fixed-cell');
   // After the round ends, everything is refused.
   const sol = solveLevel(level);

@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.1.0 — capture the README / scorecard
+// The Beekeeper's Round v0.2.0 — capture the README / scorecard
 // evidence set into docs/screenshots/: menu, active play at three
 // sizes, hive 2 tee split, hive 3 decoys, complete, game-over, and
 // a rotate motion pair.
@@ -59,7 +59,7 @@ async function snap(game, name) {
     const route2 = solveLevel(LEVELS[1]).route;
     await page.evaluate((cells) => {
       for (const id of cells) window.__beekeepers.rotate(id);
-    }, route2.slice(0, 13));
+    }, route2.slice(0, 9));
     await page.waitForTimeout(1400);
     await snap(game, 'hive2-split-1280x720.png');
 
@@ -72,6 +72,26 @@ async function snap(game, name) {
     }, route3.slice(0, 10));
     await page.waitForTimeout(1400);
     await snap(game, 'hive3-decoys-1280x720.png');
+
+    // Hive 8: cross comb feeding three ways, mid-route.
+    await game.goto('?level=8&unlock=1');
+    await page.waitForTimeout(700);
+    const route8 = solveLevel(LEVELS[7]).route;
+    await page.evaluate((cells) => {
+      for (const id of cells) window.__beekeepers.rotate(id);
+    }, route8.slice(0, 14));
+    await page.waitForTimeout(1400);
+    await snap(game, 'hive8-cross-1280x720.png');
+
+    // Hive 12: the full round, late-game state.
+    await game.goto('?level=12&unlock=1');
+    await page.waitForTimeout(700);
+    const route12 = solveLevel(LEVELS[11]).route;
+    await page.evaluate((cells) => {
+      for (const id of cells) window.__beekeepers.rotate(id);
+    }, route12.slice(0, 17));
+    await page.waitForTimeout(1400);
+    await snap(game, 'hive12-round-1280x720.png');
 
     // Game over: spend the budget turning in order.
     await game.goto('?level=1&unlock=1');

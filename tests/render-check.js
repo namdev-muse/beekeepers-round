@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.1.0 — headless render check: menu over
+// The Beekeeper's Round v0.2.0 — headless render check: menu over
 // the live apiary, screens, settings/accessibility toggles, a full
 // solver playthrough of hive 1 through the public hooks at par,
 // named denials, keyboard play, pause/restart, budget fail + retry,
@@ -16,12 +16,12 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apiary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.1.0', inf.version === '0.1.0');
+  check('version is 0.2.0', inf.version === '0.2.0');
   const menuText = await page.locator('#screen-menu').innerText();
   check('menu title is The Beekeeper\'s Round',
     /Beekeeper/.test(menuText) && /Round/.test(menuText));
-  check('no engine or version text on the menu', !/three\.js|0\.1\.0/i.test(menuText));
-  check('3 hive cards', await page.locator('.hive-card').count() === 3);
+  check('no engine or version text on the menu', !/three\.js|0\.2\.0/i.test(menuText));
+  check('12 hive cards', await page.locator('.hive-card').count() === 12);
   check('primary action is Begin the round',
     /Begin the round/.test(await page.locator('#btn-play').innerText()));
   check('menu fits 720p without scrolling',
@@ -31,7 +31,7 @@ try {
         el.getBoundingClientRect().bottom <= window.innerHeight;
     }));
   check('later hives sealed before unlock',
-    await page.locator('.hive-card:disabled').count() === 2);
+    await page.locator('.hive-card:disabled').count() === 11);
 
   // How / settings screens + accessibility toggles.
   await page.click('#btn-how');
@@ -176,7 +176,7 @@ try {
   await game.goto('?level=3&unlock=1');
   inf = await info();
   check('deep link ?level=3 starts hive 3, unlock=1 opens all',
-    inf.levelId === 3 && inf.screen === 'playing' && inf.unlocked === 3,
+    inf.levelId === 3 && inf.screen === 'playing' && inf.unlocked === 12,
     JSON.stringify(inf));
 
   check('zero console/page errors', game.errors.length === 0, game.errors.join(' | '));

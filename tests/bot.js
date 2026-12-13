@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.1.0 — bot harness. The solver route must
+// The Beekeeper's Round v0.2.0 — bot harness. The solver route must
 // clear every hive at exactly par through public inputs; random,
 // always-same-cell, rotate-in-order and no-input bots must fail
 // every hive. One-strategy play must never win (depth gate).

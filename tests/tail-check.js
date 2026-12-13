@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.1.0 — tail check: deep links, portrait
+// The Beekeeper's Round v0.2.0 — tail check: deep links, portrait
 // fit and HUD overflow at the size-sweep viewports, split out from
 // render-check so it runs on its own.
 // Run: node tests/tail-check.js
@@ -48,19 +48,20 @@ for (const [w, h, label] of [[1280, 720, '1280x720'], [2560, 1080, '2560x1080'],
   }
 }
 
-// Hive 3 (decoy frames, widest board) fits landscape + portrait.
+// Hive 12 (cross + fork + decoys, four targets, widest board)
+// fits landscape + portrait.
 for (const [w, h, label] of [[1280, 720, '1280x720'], [1080, 2340, '1080x2340']]) {
   const game = await launchGame({ width: w, height: h });
   try {
-    await game.goto('?level=3&unlock=1');
+    await game.goto('?level=12&unlock=1');
     const inf = await game.page.evaluate(() => window.__beekeepers.info());
-    check(`${label}: deep link ?level=3 starts hive 3`,
-      inf.levelId === 3 && inf.targetsTotal === 2);
+    check(`${label}: deep link ?level=12 starts hive 12`,
+      inf.levelId === 12 && inf.targetsTotal === 4);
     await game.page.waitForTimeout(600);
     const bad = await overflowReport(game.page);
-    check(`${label}: hive 3 HUD/ledger no overflow`, bad.length === 0, bad.join('; '));
-    await game.shot(path.join(SHOTS, `hive3-${label}.png`));
-    check(`${label}: hive 3 zero errors`, game.errors.length === 0, game.errors.join(' | '));
+    check(`${label}: hive 12 HUD/ledger no overflow`, bad.length === 0, bad.join('; '));
+    await game.shot(path.join(SHOTS, `hive12-${label}.png`));
+    check(`${label}: hive 12 zero errors`, game.errors.length === 0, game.errors.join(' | '));
   } finally {
     await game.close();
   }
@@ -72,7 +73,7 @@ for (const [w, h, label] of [[1280, 720, '1280x720'], [1080, 2340, '1080x2340']]
   try {
     await game.goto('?unlock=1');
     const inf = await game.page.evaluate(() => window.__beekeepers.info());
-    check('portrait menu: ?unlock=1 unlocks all hives', inf.unlocked === 3);
+    check('portrait menu: ?unlock=1 unlocks all hives', inf.unlocked === 12);
     const bad = await overflowReport(game.page);
     check('portrait menu: panel fits', bad.length === 0, bad.join('; '));
     await game.shot(path.join(SHOTS, 'menu-1080x2340.png'));
