@@ -1,5 +1,16 @@
 # Devlog — The Beekeeper's Round
 
+## v1.0.0 — M6 release gate (2026-12-14)
+
+Release only: no gameplay, feel or UI changes from the playtested
+v0.5.0 build. The M5 visual scorecard met the PEAK bar (2.6
+average, no category below 2; hero, world and UI at 3, lighting
+the honest 2), so the gate opens on the final live playthrough.
+Twelve hives, pars 10/12 then strictly 14 to 25, nectar stock,
+wax seals against the season gust, the turning-season deadline
+and wasp holes all bound and interacting. Morning in the apiary,
+and the round is complete.
+
 ## v0.5.0 — M5 PEAK graphics + menu max-out (2026-12-14)
 
 The display pass, judged first. The flat clear-colour sky is now a
