@@ -1,5 +1,29 @@
 # Devlog — The Beekeeper's Round
 
+## v0.5.0 — M5 PEAK graphics + menu max-out (2026-12-14)
+
+The display pass, judged first. The flat clear-colour sky is now a
+gradient dome (zenith to meadow haze) with the sun herself in it,
+both warmed and lowered by the turning season; layered hills, a
+split-rail fence, a stone path and big foreground clover give the
+shot a back, middle and front. Trees are flat-shaded in three
+greens with branches and blossom; hive boxes gained roof ridges,
+landing boards, handholds and a stencilled comb mark; swallows
+stitch the sky and pollen motes drift between keeper and comb.
+The frame itself: the wax-wallpaper backboard became a painted
+sage board with a faint comb watermark and stitched border, so
+cells read against it; inner trim, brass corner brackets, hanging
+chains and a stencilled HIVE N name plate make it joined
+joinery. Every channel now runs in a carved dark groove with
+rounded end caps and a hub ring, wet honey is glossier, and each
+rotatable cell carries its own deterministic wax tint and rim.
+The menu is a showpiece ledger sheet with wax-seal corners, a
+gradient title, the keeper's tally (frames fed, best ranks) and a
+preview of the three systems that bind later; hive cards wear a
+terracotta roofline and a wax rank badge. The M4 toast now sits
+clear of the controls line. No gameplay, par or sim changes —
+visual scorecard in the milestone log.
+
 ## v0.4.0 — M4 depth systems bind (2026-12-13)
 
 The sealed pages open, one system at a time, then combined under
