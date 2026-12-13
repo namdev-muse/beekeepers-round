@@ -1,11 +1,12 @@
-// The Beekeeper's Round v0.3.0 — bot harness. The solver route must
-// clear every hive at exactly par through public inputs; random,
-// always-same-cell, rotate-in-order and no-input bots must fail
-// every hive. One-strategy play must never win (depth gate).
+// The Beekeeper's Round v0.4.0 — bot harness. The solver route
+// (rotations + wax seals, in a wasp-safe order) must clear every
+// hive at exactly par through public inputs; random,
+// always-same-cell, rotate-in-order, never-seal and no-input bots
+// must fail. One-strategy play must never win (depth gate).
 // Run: node tests/bot.js
 import {
   LEVELS, createGame, applyAction, allActions, solveLevel,
-  rotatableCells, mulberry32,
+  rotatableCells, mulberry32, gustsOf,
 } from '../physics.js';
 
 let passed = 0; let failed = 0;
@@ -20,7 +21,7 @@ for (const level of LEVELS) {
   // Solver bot: wins at exactly par.
   const sol = solveLevel(level);
   let st = createGame(level);
-  for (const id of sol.route) st = applyAction(level, st, { type: 'rotate', cell: id }).state;
+  for (const action of sol.actions) st = applyAction(level, st, action).state;
   check(`L${level.id}: solver bot wins at par ${level.par}`,
     st.status === 'won' && st.turns === level.par, `${st.status} ${st.turns}`);
 
@@ -58,6 +59,29 @@ for (const level of LEVELS) {
       i++;
     }
     check(`L${level.id}: rotate-${label} bot fails`, s.status === 'failed', s.status);
+  }
+
+  // Never-seal bot: solver rotations only, fixing gusts by hand.
+  // On hives where nectar binds (8+) that must fail; early system
+  // hives (5-7) forgive it by design (cheap-failure teaching).
+  if (gustsOf(level).length) {
+    let s2 = createGame(level);
+    const fix = [...sol.actions.filter((a) => a.type === 'rotate')];
+    for (const g of gustsOf(level)) {
+      fix.push({ type: 'rotate', cell: g.cell }, { type: 'rotate', cell: g.cell });
+    }
+    for (const a of fix) {
+      const r = applyAction(level, s2, a);
+      if (!r.ok) break;
+      s2 = r.state;
+      if (s2.status !== 'playing') break;
+    }
+    if (level.id >= 8) {
+      check(`L${level.id}: never-seal bot fails (nectar binds)`,
+        s2.status !== 'won', `${s2.status} ${s2.failReason}`);
+    } else {
+      console.log(`       (L${level.id}: never-seal fix route ${s2.status} — teaching hive forgives)`);
+    }
   }
 
   // No-input bot: the round never resolves itself.

@@ -1,8 +1,9 @@
-// The Beekeeper's Round v0.3.0 — headless render check: menu over
+// The Beekeeper's Round v0.4.0 — headless render check: menu over
 // the live apiary, screens, settings/accessibility toggles, a full
 // solver playthrough of hive 1 through the public hooks at par,
 // named denials, keyboard play, pause/restart, budget fail + retry,
-// deep links, sealed ledger chips, zero console errors.
+// deep links, sealed ledger chips on core hives and live system
+// chips + seal/gust/wasp play on M4 hives, zero console errors.
 // Run: node tests/render-check.js
 import { launchGame, makeChecker } from './browser-harness.js';
 import { LEVELS, solveLevel } from '../physics.js';
@@ -16,11 +17,11 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apiary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.3.0', inf.version === '0.3.0');
+  check('version is 0.4.0', inf.version === '0.4.0');
   const menuText = await page.locator('#screen-menu').innerText();
   check('menu title is The Beekeeper\'s Round',
     /Beekeeper/.test(menuText) && /Round/.test(menuText));
-  check('no engine or version text on the menu', !/three\.js|0\.2\.0/i.test(menuText));
+  check('no engine or version text on the menu', !/three\.js|0\.4\.0/i.test(menuText));
   check('12 hive cards', await page.locator('.hive-card').count() === 12);
   check('primary action is Begin the round',
     /Begin the round/.test(await page.locator('#btn-play').innerText()));
@@ -38,10 +39,10 @@ try {
   await page.waitForTimeout(350);
   check('how-to overlay opens', await page.locator('#screen-how.open').count() === 1);
   const howText = await page.locator('#screen-how').innerText();
-  check('how-to teaches turn/flow/win + sealed pages',
+  check('how-to teaches turn/flow/win + bound systems',
     /Turn/.test(howText) && /hive entrance/.test(howText) &&
-    /brood and flower/.test(howText) && /nectar/.test(howText) &&
-    /wax seals/.test(howText));
+    /brood and flower/.test(howText) && /Nectar stock/.test(howText) &&
+    /Wax seals and the gust/.test(howText) && /Wasp holes/.test(howText));
   await page.click('#btn-how-back');
   await page.waitForTimeout(300);
   await page.click('#btn-settings');
@@ -200,13 +201,60 @@ try {
     inf.levelId === 3 && inf.screen === 'playing' && inf.unlocked === 12,
     JSON.stringify(inf));
 
+  // M4 systems in the browser: nectar chip live on hive 4.
+  await game.goto('?level=4&unlock=1');
+  await page.waitForTimeout(600);
+  inf = await info();
+  check('hive 4 nectar stock dealt', inf.nectar === 16, JSON.stringify(inf));
+  check('nectar chip live, seal/season still sealed pages',
+    /Nectar 16/.test(await page.locator('#chip-nectar').innerText()) &&
+    /\? Wax seal/.test(await page.locator('#chip-seal').innerText()));
+  await page.keyboard.press('1');
+  await page.waitForTimeout(250);
+  inf = await info();
+  check('turning drinks nectar', inf.nectar === 15 && inf.turn === 1,
+    JSON.stringify(inf));
+
+  // Hive 5: seal chip arms, S seals the chosen cell, gust blocked
+  // on the solver route, win at par.
+  await game.goto('?level=5&unlock=1');
+  await page.waitForTimeout(600);
+  check('hive 5 seal chip + gust line live',
+    /Wax seal ×2/.test(await page.locator('#chip-seal').innerText()) &&
+    /Gust at turn 10 knocks cell 3/.test(await page.locator('#system-line').innerText()));
+  await page.click('#chip-seal');
+  await page.waitForTimeout(250);
+  inf = await info();
+  check('seal chip arms seal mode', inf.sealMode === true, JSON.stringify(inf));
+  await page.click('#chip-seal');
+  await page.waitForTimeout(250);
+  check('seal chip disarms', (await info()).sealMode === false);
+  const actions5 = solveLevel(LEVELS[4]).actions;
+  await page.evaluate((acts) => {
+    for (const a of acts) window.__beekeepers.act(a);
+  }, actions5);
+  await page.waitForTimeout(1600);
+  inf = await info();
+  check('hive 5 solver route seals, gust blocked, wins at par',
+    inf.status === 'won' && inf.turn === inf.par &&
+    inf.sealed.includes('c') && inf.feedback.seals >= 1 &&
+    inf.feedback.gustsBlocked >= 1, JSON.stringify(inf));
+
+  // Hive 7: wasp hole in the ledger, season chip live.
+  await game.goto('?level=7&unlock=1');
+  await page.waitForTimeout(600);
+  const ledger7 = await page.locator('#ledger').innerText();
+  check('hive 7 ledger warns of the wasp hole + season',
+    /Wasp hole/.test(ledger7) && /keep honey out/.test(ledger7) &&
+    /Season ends 21/.test(ledger7), ledger7);
+
   // Final frame: exactly one way back to the round list (M2 blemish).
   await game.goto('?level=12&unlock=1');
   await page.waitForTimeout(600);
-  const route12 = solveLevel(LEVELS[11]).route;
-  await page.evaluate((cells) => {
-    for (const id of cells) window.__beekeepers.rotate(id);
-  }, route12);
+  const actions12 = solveLevel(LEVELS[11]).actions;
+  await page.evaluate((acts) => {
+    for (const a of acts) window.__beekeepers.act(a);
+  }, actions12);
   await page.waitForTimeout(1800);
   inf = await info();
   check('hive 12 solver route wins at par', inf.status === 'won' && inf.turn === inf.par,
