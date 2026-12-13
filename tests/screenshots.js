@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.2.0 — capture the README / scorecard
+// The Beekeeper's Round v0.3.0 — capture the README / scorecard
 // evidence set into docs/screenshots/: menu, active play at three
 // sizes, hive 2 tee split, hive 3 decoys, complete, game-over, and
 // a rotate motion pair.
@@ -33,17 +33,24 @@ async function snap(game, name) {
     }, half);
     await page.waitForTimeout(1600);
     await snap(game, 'gameplay-1280x720.png');
-    // Motion pair: a cell mid-turn, then settled with honey flowing.
-    await game.goto('?level=1&unlock=1');
+    // Motion sequence (M3): anticipation/lift -> overshoot turn ->
+    // honey wave arriving -> settled, bees gathering.
+    await game.goto('?level=2&unlock=1');
     await page.waitForTimeout(700);
-    await page.evaluate(() => {
-      const h = window.__beekeepers;
-      h.rotate('a'); h.rotate('a');
-    });
-    await page.waitForTimeout(90);
-    await snap(game, 'motion-a-turn-1280x720.png');
-    await page.waitForTimeout(650);
-    await snap(game, 'motion-b-settle-1280x720.png');
+    const routeM = solveLevel(LEVELS[1]).route;
+    await page.evaluate((cells) => {
+      for (const id of cells) window.__beekeepers.rotate(id);
+    }, routeM.slice(0, 8));
+    await page.waitForTimeout(1500);
+    await page.evaluate((id) => window.__beekeepers.rotate(id), routeM[8]);
+    await page.waitForTimeout(70);
+    await snap(game, 'motion-a-lift-1280x720.png');
+    await page.waitForTimeout(130);
+    await snap(game, 'motion-b-turn-1280x720.png');
+    await page.waitForTimeout(260);
+    await snap(game, 'motion-c-flow-1280x720.png');
+    await page.waitForTimeout(700);
+    await snap(game, 'motion-d-settle-1280x720.png');
     // Finish hive 1 for the complete screen.
     await game.goto('?level=1&unlock=1');
     await page.waitForTimeout(700);

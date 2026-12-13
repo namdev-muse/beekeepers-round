@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.2.0 — headless render check: menu over
+// The Beekeeper's Round v0.3.0 — headless render check: menu over
 // the live apiary, screens, settings/accessibility toggles, a full
 // solver playthrough of hive 1 through the public hooks at par,
 // named denials, keyboard play, pause/restart, budget fail + retry,
@@ -16,7 +16,7 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apiary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.2.0', inf.version === '0.2.0');
+  check('version is 0.3.0', inf.version === '0.3.0');
   const menuText = await page.locator('#screen-menu').innerText();
   check('menu title is The Beekeeper\'s Round',
     /Beekeeper/.test(menuText) && /Round/.test(menuText));
@@ -105,6 +105,25 @@ try {
   check('arrows + Enter rotates chosen cell', inf.turn === 2 && inf.selected === 'b',
     JSON.stringify(inf));
 
+  // Rapid number keys land on exactly the cells named, in order,
+  // even while earlier turns are still animating (M3 queue).
+  const beforeRapid = await info();
+  await page.keyboard.press('3');
+  await page.keyboard.press('1');
+  await page.keyboard.press('3');
+  // Headless frame clamping slows tween time; wait for the queue
+  // to drain rather than assuming real-time animation.
+  for (let i = 0; i < 25 && (await info()).queuedTurns > 0; i++) {
+    await page.waitForTimeout(200);
+  }
+  inf = await info();
+  check('rapid keys 3-1-3 turn exactly c,a,c',
+    inf.turn === beforeRapid.turn + 3 &&
+    inf.rots.c === (beforeRapid.rots.c || 0) + 2 &&
+    inf.rots.a === (beforeRapid.rots.a || 0) + 1 &&
+    inf.queuedTurns === 0,
+    JSON.stringify(inf.rots));
+
   // Restart is instant and clean.
   await page.keyboard.press('r');
   await page.waitForTimeout(400);
@@ -144,6 +163,8 @@ try {
   check('win unlocks hive 2', inf.unlocked >= 2);
   check('connect + win feedback counted',
     inf.feedback.connects >= 1 && inf.feedback.wins >= 1);
+  check('bees gather at the fed cell', inf.beesGathered >= 3,
+    `beesGathered=${inf.beesGathered}`);
 
   // Next frame button starts hive 2.
   await page.click('#btn-next');
@@ -178,6 +199,25 @@ try {
   check('deep link ?level=3 starts hive 3, unlock=1 opens all',
     inf.levelId === 3 && inf.screen === 'playing' && inf.unlocked === 12,
     JSON.stringify(inf));
+
+  // Final frame: exactly one way back to the round list (M2 blemish).
+  await game.goto('?level=12&unlock=1');
+  await page.waitForTimeout(600);
+  const route12 = solveLevel(LEVELS[11]).route;
+  await page.evaluate((cells) => {
+    for (const id of cells) window.__beekeepers.rotate(id);
+  }, route12);
+  await page.waitForTimeout(1800);
+  inf = await info();
+  check('hive 12 solver route wins at par', inf.status === 'won' && inf.turn === inf.par,
+    JSON.stringify(inf));
+  check('final complete screen has one back button, no duplicate',
+    await page.evaluate(() => {
+      const btns = [...document.querySelectorAll('#screen-complete .btn')]
+        .filter((b) => b.offsetParent !== null &&
+          /Back to the round list/.test(b.textContent));
+      return btns.length === 1;
+    }));
 
   check('zero console/page errors', game.errors.length === 0, game.errors.join(' | '));
 } finally {
