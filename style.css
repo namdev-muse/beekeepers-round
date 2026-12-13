@@ -1,4 +1,4 @@
-/* The Beekeeper's Round v0.1.0 — custom apiary UI kit.
+/* The Beekeeper's Round v0.2.0 — custom apiary UI kit.
    Cream ledger paper, weathered hive timber, amber wax seals,
    sage and terracotta. Nothing here is a stock panel: panels are
    ledger sheets pinned in a timber frame, buttons are wax seals
@@ -221,10 +221,10 @@ h2 { font-size: 2em; font-variant: small-caps; letter-spacing: 0.05em; margin-bo
 .btn:active { transform: translateY(1px) scale(0.98); }
 
 /* Hive cards: little stacked hive boxes */
-.hive-cards { display: flex; flex-direction: column; gap: 10px; }
+.hive-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; max-height: 64vh; overflow-y: auto; padding-right: 4px; }
 .hive-card {
   font-family: var(--serif); text-align: left; cursor: pointer;
-  display: flex; align-items: center; gap: 14px; padding: 11px 16px;
+  display: flex; align-items: center; gap: 9px; padding: 6px 10px; min-width: 0;
   background:
     repeating-linear-gradient(0deg, rgba(0,0,0,0.06) 0 2px, transparent 2px 26px),
     linear-gradient(#b98d5c, #96703f);
@@ -234,19 +234,19 @@ h2 { font-size: 2em; font-variant: small-caps; letter-spacing: 0.05em; margin-bo
   transition: transform 0.13s ease, filter 0.13s ease;
 }
 .hive-card:hover:not(:disabled), .hive-card:focus-visible:not(:disabled) {
-  transform: translateX(5px) rotate(-0.4deg); filter: brightness(1.09);
+  transform: translateY(-2px) rotate(-0.4deg); filter: brightness(1.09);
   outline: 3px solid rgba(245, 185, 63, 0.7); outline-offset: 2px;
 }
 .hive-card:disabled { opacity: 0.55; cursor: not-allowed; filter: saturate(0.5); }
 .hive-card .card-hex {
-  flex: none; width: 44px; height: 50px; display: grid; place-items: center;
-  font-size: 1.35em; font-weight: 800; color: var(--ink); text-shadow: none;
+  flex: none; width: 34px; height: 39px; display: grid; place-items: center;
+  font-size: 1.1em; font-weight: 800; color: var(--ink); text-shadow: none;
   background: linear-gradient(#ffd97a, var(--amber));
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 .hive-card .card-main { flex: 1; }
-.hive-card .card-name { font-weight: 800; font-variant: small-caps; letter-spacing: 0.05em; font-size: 1.12em; }
-.hive-card .card-sub { font-size: 0.88em; opacity: 0.92; font-style: italic; }
+.hive-card .card-name { font-weight: 800; font-variant: small-caps; letter-spacing: 0.03em; font-size: 0.98em; line-height: 1.15; }
+.hive-card .card-sub { font-size: 0.78em; opacity: 0.92; font-style: italic; }
 .hive-card .card-best { font-weight: 800; color: var(--honey); }
 
 .how-list { text-align: left; line-height: 1.5; color: var(--ink-soft); margin: 0 6px 20px 22px; }

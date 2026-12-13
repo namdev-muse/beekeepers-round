@@ -5,9 +5,9 @@ are all askew: turn the comb cells one tap at a time and channel the
 honey from the hive entrance to every brood and flower cell — before
 your turns on the round run out.
 
-> **Status: v0.1.0 (M1), live.** Play it at
+> **Status: v0.2.0 (M2), live.** Play it at
 > https://namdev-muse.github.io/beekeepers-round/ — first milestone
-> of a 12-hour sprint (game #43).
+> of a 12-hour sprint (game #43). Twelve hives on the round.
 
 ![Menu over the sunlit apiary](docs/screenshots/menu-1280x720.png)
 ![Honey flowing through the comb](docs/screenshots/gameplay-1280x720.png)
@@ -24,19 +24,25 @@ your turns on the round run out.
   hive are saved.
 - Pinned frames — entrance, brood, decoys — cannot turn. Work that
   cannot be done is refused by name and costs nothing.
-- A **tee cell** forks the honey two ways. **Decoy frames** carry
-  channels that lead nowhere worth going.
+- A **tee cell** forks the honey two ways, a **threefold cell**
+  opens every other edge, and a **cross comb** feeds four ways.
+  **Decoy frames** carry channels that lead nowhere worth going.
 - `R` fresh frame · `P` pause · `M` mute.
 
-Three hives at M1, teaching by doing: straight + bend basics, the
-tee split to two brood cells, and a larger comb with decoy frames.
-Pars are certified by an exact solver in the test suite, and random /
-one-strategy bots are asserted to fail every hive.
+Twelve hives, teaching by doing: straight + bend basics, the tee
+split, decoy frames, then a rising curve — Clover Bend, the Forked
+Meadow, Queen's Stair, the Long Frame, the Cross Comb, the
+Threefold Cell, the Decoy Apiary, the Keeper's Knot and the
+Keeper's Round. Pars run 10 / 12 for the teaching pair, then rise
+strictly 14 → 23 from hive 3, certified by an exact solver in the
+test suite; random / one-strategy bots are asserted to fail every
+hive, and every rotatable cell is load-bearing.
 
 Sealed pages of the ledger — **nectar stock** (turning drinks a
 limited stock), **wax seals** (lock a cell fast) and the **turning
 season** (deadline turns, wasp holes) — are defined and unit-tested
-in the sim and arrive in later frames (M4).
+in the sim, seeded with per-frame figures on the ledger chips, and
+bind into hives at M4.
 
 ## Tech
 

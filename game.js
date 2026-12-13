@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.1.0 — 3D honeycomb routing puzzle.
+// The Beekeeper's Round v0.2.0 — 3D honeycomb routing puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. The sim lives
 // in physics.js (pure, deterministic); this file owns the apiary
 // scene, the comb board, input, juice and the ledger UI.
@@ -766,7 +766,7 @@ function buildHiveCards() {
     btn.innerHTML =
       `<span class="card-hex">${locked ? '?' : lv.id}</span>` +
       `<span class="card-main"><span class="card-name">${locked ? 'Sealed frame' : lv.name}</span><br>` +
-      `<span class="card-sub">${locked ? 'Feed the frame before it to unseal' :
+      `<span class="card-sub">${locked ? 'Feed the frame before it' :
         `${targetCells(lv).length} to feed · par ${lv.par} · ${lv.budget} turns`}</span></span>` +
       `<span class="card-best">${best ? `${best.rank} · ${best.score}` : ''}</span>`;
     btn.addEventListener('click', () => { ensureAudio(); startLevel(lv.id); });

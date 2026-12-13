@@ -1,6 +1,6 @@
 {
   "name": "beekeepers-round",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The Beekeeper's Round — a 3D honeycomb routing puzzle. Turn the comb cells and channel honey from the hive entrance to every brood and flower cell before your turns run out.",
   "type": "module",
   "private": true,
