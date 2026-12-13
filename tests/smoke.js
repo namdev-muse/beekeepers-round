@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.4.0 — smoke tests for the pure sim:
+// The Beekeeper's Round v0.5.0 — smoke tests for the pure sim:
 // masks, connectivity, solver-certified pars, named denials,
 // scoring/ranks, and the M4 depth systems bound into hives
 // (nectar stock, wax seals, season gusts + deadline, wasp holes)
@@ -17,7 +17,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.4.0', VERSION === '0.4.0');
+check('version is 0.5.0', VERSION === '0.5.0');
 check('twelve hives at M2', LEVELS.length === 12);
 check('par strictly rises from hive 3 (14..25, systems counted)',
   LEVELS.slice(2).every((l, i, a) => i === 0 || l.par > a[i - 1].par) &&

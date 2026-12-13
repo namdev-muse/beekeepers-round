@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.4.0 — bot harness. The solver route
+// The Beekeeper's Round v0.5.0 — bot harness. The solver route
 // (rotations + wax seals, in a wasp-safe order) must clear every
 // hive at exactly par through public inputs; random,
 // always-same-cell, rotate-in-order, never-seal and no-input bots

@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.4.0 — headless render check: menu over
+// The Beekeeper's Round v0.5.0 — headless render check: menu over
 // the live apiary, screens, settings/accessibility toggles, a full
 // solver playthrough of hive 1 through the public hooks at par,
 // named denials, keyboard play, pause/restart, budget fail + retry,
@@ -17,12 +17,15 @@ try {
   await game.goto();
   let inf = await info();
   check('menu screen over live apiary', inf.screen === 'menu', JSON.stringify(inf));
-  check('version is 0.4.0', inf.version === '0.4.0');
+  check('version is 0.5.0', inf.version === '0.5.0');
   const menuText = await page.locator('#screen-menu').innerText();
   check('menu title is The Beekeeper\'s Round',
     /Beekeeper/.test(menuText) && /Round/.test(menuText));
-  check('no engine or version text on the menu', !/three\.js|0\.4\.0/i.test(menuText));
+  check('no engine or version text on the menu', !/three\.js|0\.5\.0/i.test(menuText));
   check('12 hive cards', await page.locator('.hive-card').count() === 12);
+  check('menu shows keeper tally + bound-system preview',
+    /Keeper's tally/.test(menuText) && /Nectar stock/.test(menuText) &&
+    /Wax seals/.test(menuText) && /The season/.test(menuText));
   check('primary action is Begin the round',
     /Begin the round/.test(await page.locator('#btn-play').innerText()));
   check('menu fits 720p without scrolling',

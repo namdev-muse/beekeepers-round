@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.4.0 — capture the README / scorecard
+// The Beekeeper's Round v0.5.0 — capture the README / scorecard
 // evidence set into docs/screenshots/: menu, active play at three
 // sizes, hive 2 tee split, hive 3 decoys, complete, game-over, and
 // a rotate motion pair.
@@ -161,6 +161,11 @@ for (const [w, h, label] of [[2560, 1080, '2560x1080'], [1080, 2340, '1080x2340'
   const game = await launchGame({ width: w, height: h });
   const { page } = game;
   try {
+    if (label === '1080x2340') {
+      await game.goto();
+      await page.waitForTimeout(1600);
+      await snap(game, 'menu-1080x2340.png');
+    }
     await game.goto('?level=2&unlock=1');
     await page.waitForTimeout(900);
     const route2 = solveLevel(LEVELS[1]).route;
