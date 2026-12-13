@@ -1,5 +1,26 @@
 # Devlog — The Beekeeper's Round
 
+## v0.2.0 — M2 level craft (2026-12-13)
+
+Twelve hives on the round. The M1 pars (16 / 18 / 18) pretended at
+a curve that was not there, so M2 re-tuned honestly: teaching pair
+10 / 12, then solver par rises strictly 14 → 23 from hive 3 to
+hive 12, budgets par + 3 throughout. Composition escalates with
+the numbers — tee forks (hive 2), decoy frames (3), an S-bend
+back on itself (4), two forks feeding three cells (5), a stair
+that returns over its own path (6), a long frame (7), a four-arm
+cross comb feeding three ways (8), a threefold Y cell that opens
+every other edge (9), a decoy apiary (10), cross + fork knot
+(11), and the Keeper's Round itself: cross, fork, four decoys,
+four cells to feed (12). Every hive: exact-solver par, every
+rotatable cell load-bearing, random bot 0/500, one-strategy bots
+fail — all asserted in `tests/bot.js`. Scrambles stay deliberately
+unbalanced. Each frame now carries seeded M4 figures (nectar
+stock, wax seals, season turn — all inside the budget, so they
+will bite when they bind), readable on the ledger's sealed-page
+chips. Menu hive cards became a compact two-column stack of hive
+boxes so all twelve frames sit on the round list.
+
 ## v0.1.0 — M1 core (2026-12-13, local build)
 
 First frame of the round. Game #43, the first 3D game of the next
