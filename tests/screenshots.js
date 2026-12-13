@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.5.0 — capture the README / scorecard
+// The Beekeeper's Round v1.0.0 — capture the README / scorecard
 // evidence set into docs/screenshots/: menu, active play at three
 // sizes, hive 2 tee split, hive 3 decoys, complete, game-over, and
 // a rotate motion pair.
