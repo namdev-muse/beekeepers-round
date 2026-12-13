@@ -6,7 +6,7 @@
 <title>The Beekeeper's Round — a honeycomb routing puzzle</title>
 <meta name="description" content="The Beekeeper's Round: a 3D honeycomb routing puzzle. Turn the comb cells, channel the honey from the hive entrance to every brood and flower cell, and finish the round before your turns run out.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.4.0">
+<link rel="stylesheet" href="style.css?v=0.5.0">
 <script type="importmap">
 {
   "imports": {
@@ -67,6 +67,12 @@
         from the hive entrance to every brood and flower cell — before
         your turns on the round run out.</p>
       <button id="btn-play" class="btn btn-primary" type="button">Begin the round</button>
+      <p id="menu-progress" class="menu-progress">Keeper's tally — no frames fed yet. The round is yours.</p>
+      <ul class="menu-systems" aria-label="What binds later in the round">
+        <li><span class="sys-hex sys-nectar" aria-hidden="true"></span>Nectar stock<span>every turn drinks</span></li>
+        <li><span class="sys-hex sys-seal" aria-hidden="true"></span>Wax seals<span>hold against the gust</span></li>
+        <li><span class="sys-hex sys-season" aria-hidden="true"></span>The season<span>ends whether you finish or not</span></li>
+      </ul>
     </div><div class="menu-right">
       <p class="menu-label">Frames on today's round</p>
       <div id="hive-cards" class="hive-cards"></div>
@@ -145,6 +151,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=0.4.0"></script>
+<script type="module" src="game.js?v=0.5.0"></script>
 </body>
 </html>

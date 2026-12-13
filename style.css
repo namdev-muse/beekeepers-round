@@ -1,4 +1,4 @@
-/* The Beekeeper's Round v0.4.0 — custom apiary UI kit.
+/* The Beekeeper's Round v0.5.0 — custom apiary UI kit.
    Cream ledger paper, weathered hive timber, amber wax seals,
    sage and terracotta. Nothing here is a stock panel: panels are
    ledger sheets pinned in a timber frame, buttons are wax seals
@@ -351,4 +351,100 @@ body.contrast .hud-rail { background: #3a2a12; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel, .rank-badge, .intro.show span, #hud-turns-left.low { animation: none; }
+}
+
+/* ---------- M5 PEAK menu + UI max-out ---------- */
+/* Toast sits clear of the controls line (M4 blemish). */
+.toast { bottom: 78px; z-index: 26; }
+/* Showpiece menu: double-ruled ledger sheet with wax-seal corners,
+   the live apiary breathing around it, tally + system preview
+   filling the keeper's column instead of empty paper. */
+.panel-menu {
+  position: relative;
+  background:
+    repeating-linear-gradient(transparent 0 30px, rgba(138, 104, 68, 0.12) 30px 31px),
+    radial-gradient(ellipse at 18% 8%, rgba(255, 214, 120, 0.35), transparent 55%),
+    linear-gradient(#fdf6e0, var(--cream) 58%, var(--cream-deep));
+  box-shadow:
+    0 22px 52px rgba(46, 32, 10, 0.55),
+    inset 0 0 0 2px rgba(255, 250, 230, 0.85),
+    inset 0 0 0 7px rgba(185, 111, 13, 0.16);
+}
+.panel-menu::before, .panel-menu::after {
+  content: ""; position: absolute; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e08a5a, var(--terracotta) 58%, #9a4a28);
+  box-shadow: 0 3px 8px rgba(88, 40, 14, 0.5), inset 0 -3px 6px rgba(90, 38, 10, 0.55);
+  z-index: 2;
+}
+.panel-menu::before { top: 7px; left: 7px; }
+.panel-menu::after { bottom: 7px; right: 7px; }
+h1 { color: #3f2a10; text-shadow: 0 2px 0 #e8cf9c, 0 5px 0 rgba(185, 111, 13, 0.30); }
+.title-sub { letter-spacing: 0.04em; }
+.title-sub::after {
+  content: ""; display: block; width: 190px; height: 5px; margin-top: 9px;
+  background: repeating-linear-gradient(90deg, var(--amber) 0 16px, transparent 16px 22px);
+  clip-path: polygon(0 50%, 3% 0, 97% 0, 100% 50%, 97% 100%, 3% 100%);
+}
+.menu-progress {
+  margin-top: 18px; padding: 9px 14px; align-self: stretch;
+  font-style: italic; color: var(--ink-soft); line-height: 1.4;
+  background: rgba(255, 250, 230, 0.6);
+  border: 2px dashed rgba(138, 104, 68, 0.55);
+  border-radius: 4px 14px 4px 14px;
+}
+.menu-systems { list-style: none; margin-top: 14px; align-self: stretch; display: grid; gap: 8px; }
+.menu-systems li {
+  display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink);
+}
+.menu-systems li span:last-child {
+  margin-left: auto; font-weight: 400; font-style: italic;
+  color: var(--ink-soft); font-size: 0.88em; text-align: right;
+}
+.sys-hex {
+  flex: none; width: 24px; height: 27px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  box-shadow: inset 0 0 0 2px rgba(74, 52, 24, 0.4);
+}
+.sys-nectar { background: linear-gradient(#ffd97a, var(--amber)); }
+.sys-seal { background: radial-gradient(circle at 38% 32%, #e08a5a, var(--terracotta) 65%, #9a4a28); }
+.sys-season { background: linear-gradient(#a8d4ea, var(--sage)); }
+/* Hive cards get a terracotta roofline, like the boxes in the meadow. */
+.hive-card { border-top: 7px solid var(--terracotta); }
+.hive-card .card-best {
+  background: radial-gradient(circle at 38% 32%, #ffcf6e, var(--amber) 70%);
+  color: var(--ink); text-shadow: none; border-radius: 50%;
+  padding: 3px 7px; font-size: 0.82em;
+}
+.hive-card .card-best:empty { background: none; padding: 0; }
+/* Ledger pinned with a wax dot; HUD rail gets a brass top edge. */
+#ledger::before {
+  content: ""; position: absolute; top: -11px; left: 50%; transform: translateX(-50%);
+  width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffcf6e, var(--amber) 60%, var(--amber-deep));
+  box-shadow: 0 3px 7px rgba(88, 62, 26, 0.5);
+}
+.hud-rail { border-top: 4px solid var(--amber-deep); }
+#hud-turns-left { text-shadow: 0 2px 0 rgba(120, 66, 0, 0.65), 0 4px 10px rgba(40, 26, 6, 0.5); }
+.panel h2::after {
+  content: ""; display: block; width: 130px; height: 5px; margin: 9px auto 0;
+  background: repeating-linear-gradient(90deg, var(--amber) 0 14px, transparent 14px 20px);
+  clip-path: polygon(0 50%, 4% 0, 96% 0, 100% 50%, 96% 100%, 4% 100%);
+}
+@media (max-width: 860px), (max-aspect-ratio: 3/4) {
+  .menu-systems li span:last-child { display: none; }
+  .toast { bottom: 118px; }
+}
+/* Short desktop windows: the showpiece menu still fits 720p whole. */
+@media (max-height: 760px) and (min-width: 861px) {
+  .panel-menu { padding: 18px 28px 14px; }
+  .panel-menu h1 { font-size: 2.55em; }
+  .panel-menu .menu-blurb { margin-bottom: 13px; }
+  .panel-menu .title-sub { margin: 7px 0 10px; }
+  .menu-progress { margin-top: 12px; padding: 7px 12px; }
+  .menu-systems { margin-top: 10px; gap: 5px; }
+  .hive-cards { gap: 5px; }
+  .hive-card { padding: 4px 9px; }
+  .hive-card .card-hex { width: 30px; height: 34px; }
+  .menu-row { margin-top: 10px; }
+  .menu-foot { margin-top: 8px; }
 }

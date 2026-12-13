@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.4.0 — 3D honeycomb routing puzzle.
+// The Beekeeper's Round v0.5.0 — 3D honeycomb routing puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. The sim lives
 // in physics.js (pure, deterministic); this file owns the apiary
 // scene, the comb board, input, juice and the ledger UI.
@@ -198,7 +198,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.16;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 wrap.appendChild(renderer.domElement);
 
@@ -223,6 +223,11 @@ scene.add(sun);
 const fill = new THREE.DirectionalLight(0xbcd9ff, 0.5);
 fill.position.set(-8, 4, 6);
 scene.add(fill);
+// Warm rim from behind-left so comb, bees and hive roofs separate
+// from the meadow instead of flattening into it (M5 lighting pass).
+const rim = new THREE.DirectionalLight(0xffd9a0, 0.85);
+rim.position.set(-9, 7, -7);
+scene.add(rim);
 
 // Procedural canvas textures: wax comb, timber grain, meadow.
 function canvasTexture(size, draw) {
@@ -249,11 +254,16 @@ const waxTex = canvasTexture(256, (g, s) => {
         if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
       }
       g.closePath();
-      g.fillStyle = row % 3 === 0 ? '#eec96f' : '#f6e09c';
+      const shade = ['#eec96f', '#f6e09c', '#f0d27e', '#f9e7b2'][(row * 7 + col * 3) % 4];
+      g.fillStyle = shade;
       g.fill();
       g.strokeStyle = 'rgba(185,111,13,0.55)';
       g.lineWidth = 2;
       g.stroke();
+      g.beginPath();
+      g.arc(x - r * 0.28, y - r * 0.3, r * 0.22, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(255,250,224,0.5)';
+      g.fill();
     }
   }
 });
@@ -267,6 +277,13 @@ const timberTex = canvasTexture(256, (g, s) => {
     g.moveTo(0, y);
     g.bezierCurveTo(s * 0.3, y + ((i * 13) % 9) - 4, s * 0.7, y + ((i * 7) % 9) - 4, s, y);
     g.stroke();
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = (i * 83 + 40) % s; const y = (i * 61 + 30) % s;
+    g.beginPath(); g.ellipse(x, y, 9, 5.5, 0.3, 0, Math.PI * 2);
+    g.strokeStyle = 'rgba(70,45,20,0.65)'; g.lineWidth = 2.5; g.stroke();
+    g.beginPath(); g.ellipse(x, y, 4, 2.4, 0.3, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(70,45,20,0.55)'; g.fill();
   }
 });
 const meadowTex = canvasTexture(512, (g, s) => {
@@ -283,6 +300,41 @@ const meadowTex = canvasTexture(512, (g, s) => {
   }
 });
 meadowTex.repeat.set(6, 6);
+// Frame backboard (M5): painted sage board with a faint comb
+// watermark and a stitched keeper's border — the comb cells sit
+// ON it and read against it, instead of wallpaper behind wallpaper.
+const backboardTex = canvasTexture(512, (g, s) => {
+  const grad = g.createRadialGradient(s / 2, s * 0.42, s * 0.1, s / 2, s / 2, s * 0.78);
+  grad.addColorStop(0, '#e7ddba');
+  grad.addColorStop(0.65, '#d9cf9f');
+  grad.addColorStop(1, '#b7ad7d');
+  g.fillStyle = grad; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 2400; i++) {
+    const x = (i * 197) % s; const y = (i * 311) % s;
+    g.fillStyle = i % 2 ? 'rgba(125,155,106,0.16)' : 'rgba(255,250,224,0.16)';
+    g.fillRect(x, y, 4, 2);
+  }
+  const r = 34;
+  g.strokeStyle = 'rgba(138,104,68,0.20)'; g.lineWidth = 3;
+  for (let row = 0; row < 9; row++) {
+    for (let col = 0; col < 9; col++) {
+      const x = col * r * 1.74 + (row % 2 ? r * 0.87 : 0);
+      const y = row * r * 1.5;
+      g.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 3 * k + Math.PI / 6;
+        const px = x + Math.cos(a) * r * 0.92;
+        const py = y + Math.sin(a) * r * 0.92;
+        if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath(); g.stroke();
+    }
+  }
+  g.strokeStyle = 'rgba(101,74,44,0.55)'; g.lineWidth = 4;
+  g.setLineDash([14, 10]);
+  g.strokeRect(20, 20, s - 40, s - 40);
+  g.setLineDash([]);
+});
 
 const MAT = {
   wax: new THREE.MeshStandardMaterial({ map: waxTex, roughness: 0.62 }),
@@ -293,19 +345,21 @@ const MAT = {
   flower: new THREE.MeshStandardMaterial({ color: 0xa9c47e, roughness: 0.7 }),
   timber: new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.85 }),
   timberDark: new THREE.MeshStandardMaterial({ color: 0x654a2c, roughness: 0.9 }),
-  channelDry: new THREE.MeshStandardMaterial({ color: 0x9c6a24, roughness: 0.85 }),
+  channelDry: new THREE.MeshStandardMaterial({ color: 0x8a5a1e, roughness: 0.8 }),
+  channelGroove: new THREE.MeshStandardMaterial({ color: 0x5d3c12, roughness: 0.95 }),
   channelWet: new THREE.MeshStandardMaterial({
-    color: 0xf5a623, roughness: 0.25,
-    emissive: 0xb96f0d, emissiveIntensity: 0.85,
+    color: 0xf7b733, roughness: 0.16, metalness: 0.05,
+    emissive: 0xc47a10, emissiveIntensity: 0.85,
   }),
+  waxRim: new THREE.LineBasicMaterial({ color: 0x9a6414, transparent: true, opacity: 0.85 }),
   brass: new THREE.MeshStandardMaterial({ color: 0xc9973f, metalness: 0.75, roughness: 0.35 }),
   iron: new THREE.MeshStandardMaterial({ color: 0x4c4a46, metalness: 0.6, roughness: 0.55 }),
   cream: new THREE.MeshStandardMaterial({ color: 0xfdf3d8, roughness: 0.6 }),
   petal: new THREE.MeshStandardMaterial({ color: 0xf3e3ee, roughness: 0.55 }),
   petalPink: new THREE.MeshStandardMaterial({ color: 0xd98cae, roughness: 0.55 }),
-  sage: new THREE.MeshStandardMaterial({ color: 0x7d9b6a, roughness: 0.9 }),
-  sageDark: new THREE.MeshStandardMaterial({ color: 0x57744a, roughness: 0.9 }),
-  terracotta: new THREE.MeshStandardMaterial({ color: 0xc1663e, roughness: 0.85 }),
+  sage: new THREE.MeshStandardMaterial({ color: 0x7d9b6a, roughness: 0.9, flatShading: true }),
+  sageDark: new THREE.MeshStandardMaterial({ color: 0x57744a, roughness: 0.9, flatShading: true }),
+  terracotta: new THREE.MeshStandardMaterial({ color: 0xc1663e, roughness: 0.85, flatShading: true }),
   whitePaint: new THREE.MeshStandardMaterial({ color: 0xf2ead6, roughness: 0.8 }),
   darkHole: new THREE.MeshStandardMaterial({ color: 0x2c1c0c, roughness: 1 }),
   waspFace: new THREE.MeshStandardMaterial({ color: 0x6e5a3a, map: timberTex, roughness: 0.95 }),
@@ -315,7 +369,12 @@ const MAT = {
     color: 0xf3d98b, map: waxTex, roughness: 0.45,
     emissive: 0x8a5a10, emissiveIntensity: 0.18,
   }),
-  leaf: new THREE.MeshStandardMaterial({ color: 0x6f9a52, roughness: 0.85 }),
+  leaf: new THREE.MeshStandardMaterial({ color: 0x6f9a52, roughness: 0.85, flatShading: true }),
+  leafLight: new THREE.MeshStandardMaterial({ color: 0x93b96e, roughness: 0.9, flatShading: true }),
+  blossom: new THREE.MeshStandardMaterial({ color: 0xf3d9e4, roughness: 0.6 }),
+  hillFar: new THREE.MeshStandardMaterial({ color: 0x6f9a72, roughness: 1, flatShading: true }),
+  hillNear: new THREE.MeshStandardMaterial({ color: 0x5d814c, roughness: 1, flatShading: true }),
+  stone: new THREE.MeshStandardMaterial({ color: 0xb9ac94, roughness: 0.95, flatShading: true }),
 };
 
 // ------------------------------------------------------------------
@@ -331,6 +390,148 @@ ground.rotation.x = -Math.PI / 2;
 ground.position.y = -4.6;
 ground.receiveShadow = true;
 world.add(ground);
+
+// Gradient sky dome (M5): zenith -> horizon -> warm meadow haze,
+// warmed by the season. A flat clear colour read as a backdrop;
+// this reads as morning air. Plus the sun herself, low and kind.
+const skyUniforms = {
+  topColor: { value: new THREE.Color(0x7fb8e6) },
+  midColor: { value: new THREE.Color(0xa8d4ea) },
+  botColor: { value: new THREE.Color(0xe8eec9) },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(70, 28, 16),
+  new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform vec3 topColor; uniform vec3 midColor; uniform vec3 botColor; varying vec3 vP;',
+      'void main(){ float h = normalize(vP).y;',
+      ' vec3 c = h > 0.18 ? mix(midColor, topColor, smoothstep(0.18, 0.75, h))',
+      ' : mix(botColor, midColor, smoothstep(-0.12, 0.18, h));',
+      ' gl_FragColor = vec4(c, 1.0); }',
+    ].join('\n'),
+  }));
+world.add(skyDome);
+const sunDisc = new THREE.Group();
+{
+  const haloTex = canvasTexture(128, (g, s) => {
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,236,170,0.95)');
+    grad.addColorStop(0.35, 'rgba(255,214,120,0.45)');
+    grad.addColorStop(1, 'rgba(255,214,120,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, s, s);
+  });
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(11, 11),
+    new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false }));
+  sunDisc.add(halo);
+  const core = new THREE.Mesh(new THREE.CircleGeometry(1.15, 32),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+  core.position.z = 0.1;
+  sunDisc.add(core);
+  sunDisc.position.set(10.6, 7.9, -26);
+  world.add(sunDisc);
+}
+// Layered hills on the horizon, far sage behind near green.
+[[-18, -23, 14, 4.4, MAT.hillFar], [5, -25, 17, 5.4, MAT.hillFar],
+ [21, -22, 13, 3.9, MAT.hillFar], [-13, -19, 11, 3.0, MAT.hillNear],
+ [15, -20, 12, 3.4, MAT.hillNear]].forEach(([x, z, r, h, mat]) => {
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10), mat);
+  hill.scale.y = h / r;
+  hill.position.set(x, -4.7, z);
+  world.add(hill);
+});
+// Split-rail fence wandering behind the hives + a stone path to
+// the frame: the apiary is a kept place, not a meadow diorama.
+{
+  const postGeo = new THREE.BoxGeometry(0.16, 1.15, 0.16);
+  const railGeo = new THREE.BoxGeometry(2.3, 0.11, 0.07);
+  for (let i = 0; i < 13; i++) {
+    const x = -14.4 + i * 2.4;
+    if (Math.abs(x) < 3.4) continue;
+    const post = new THREE.Mesh(postGeo, MAT.timberDark);
+    post.position.set(x, -4.05, -8.6 - Math.abs(x) * 0.06);
+    post.rotation.z = Math.sin(i * 2.7) * 0.05;
+    post.castShadow = true;
+    world.add(post);
+    if (i < 12 && Math.abs(x + 2.4) >= 3.4) {
+      [0.32, -0.18].forEach((dy) => {
+        const rail = new THREE.Mesh(railGeo, MAT.timber);
+        rail.position.set(x + 1.2, -3.85 + dy, -8.6 - Math.abs(x + 1.2) * 0.06);
+        rail.rotation.z = Math.sin(i * 1.9 + dy) * 0.035;
+        rail.castShadow = true;
+        world.add(rail);
+      });
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.55 - i * 0.03, 0.62 - i * 0.03, 0.12, 7), MAT.stone);
+    stone.position.set(Math.sin(i * 1.4) * 0.5, -4.56, 3.4 - i * 1.15);
+    stone.rotation.y = i * 0.8;
+    stone.receiveShadow = true;
+    world.add(stone);
+  }
+}
+// Foreground clover at the frame's feet, big and near, so the
+// shot has a front layer the eye can rest on.
+{
+  const leafGeo = new THREE.SphereGeometry(0.3, 8, 6);
+  const stemGeo2 = new THREE.CylinderGeometry(0.035, 0.05, 0.72, 5);
+  [[-6.4, 3.2], [-5.5, 4.1], [6.2, 3.4], [5.4, 4.3], [-7.3, 2.2], [7.2, 2.3]].forEach(([x, z], ci) => {
+    for (let k = 0; k < 5; k++) {
+      const stem = new THREE.Mesh(stemGeo2, MAT.sageDark);
+      const sx = x + Math.sin(ci * 9 + k * 2.4) * 0.45;
+      stem.position.set(sx, -4.28, z + Math.cos(k * 2.1) * 0.3);
+      stem.rotation.z = Math.sin(k * 3.1 + ci) * 0.22;
+      world.add(stem);
+      for (let j = 0; j < 3; j++) {
+        const leaf = new THREE.Mesh(leafGeo, j % 2 ? MAT.leaf : MAT.leafLight);
+        const a = j * (Math.PI * 2 / 3) + k;
+        leaf.position.set(sx + Math.cos(a) * 0.24, -3.9 + (k % 3) * 0.08, z + Math.cos(k * 2.1) * 0.3 + Math.sin(a) * 0.1);
+        leaf.scale.set(1, 0.38, 1);
+        leaf.castShadow = true;
+        world.add(leaf);
+      }
+    }
+    const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0),
+      ci % 2 ? MAT.petalPink : MAT.cream);
+    bloom.position.set(x, -3.76, z);
+    bloom.castShadow = true;
+    world.add(bloom);
+  });
+}
+// Two swallows stitching the sky, far off.
+const birds = [];
+for (let i = 0; i < 3; i++) {
+  const b = new THREE.Group();
+  const wingGeoB = new THREE.BoxGeometry(0.62, 0.045, 0.16);
+  const wings = [-1, 1].map((side) => {
+    const w = new THREE.Mesh(wingGeoB, MAT.waspDark);
+    w.position.x = side * 0.3;
+    b.add(w);
+    return w;
+  });
+  b.position.set(-14 + i * 9, 7.6 + i * 0.9, -19 - i * 2);
+  world.add(b);
+  birds.push({ g: b, wings, speed: 0.55 + i * 0.13, phase: i * 2.2 });
+}
+// Drifting pollen motes in the sun between keeper and comb.
+const MOTES_N = 130;
+const motePos = new Float32Array(MOTES_N * 3);
+for (let i = 0; i < MOTES_N; i++) {
+  motePos[i * 3] = Math.sin(i * 12.9898) * 9;
+  motePos[i * 3 + 1] = -3.6 + ((i * 37) % 80) / 10;
+  motePos[i * 3 + 2] = 1.6 + ((i * 53) % 40) / 10;
+}
+const moteGeo = new THREE.BufferGeometry();
+moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({
+  color: 0xffe9a8, size: 0.055, transparent: true, opacity: 0.75, depthWrite: false,
+}));
+motes.frustumCulled = false;
+world.add(motes);
 
 function hiveBox(x, z, scale, paintMat, rotY) {
   const g = new THREE.Group();
@@ -354,6 +555,25 @@ function hiveBox(x, z, scale, paintMat, rotY) {
   const slot = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.13, 0.05), MAT.darkHole);
   slot.position.set(0, 0.22, 0.65);
   g.add(slot);
+  const landing = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.07, 0.42), MAT.timber);
+  landing.position.set(0, 0.13, 0.82);
+  landing.castShadow = landing.receiveShadow = true;
+  g.add(landing);
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.7, 8), MAT.timberDark);
+  ridge.rotation.z = Math.PI / 2;
+  ridge.position.y = 0.31 + tiers * 0.64 + 0.58;
+  ridge.castShadow = true;
+  g.add(ridge);
+  const stencil = new THREE.Mesh(new THREE.CircleGeometry(0.21, 6),
+    new THREE.MeshStandardMaterial({ color: 0xe39a1e, roughness: 0.6 }));
+  stencil.position.set(0.52, 1.28, 0.64);
+  stencil.rotation.z = Math.PI / 6;
+  g.add(stencil);
+  for (let i = 0; i < tiers; i++) {
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.05), MAT.timberDark);
+    grip.position.set(0, 0.42 + i * 0.64, 0.64);
+    g.add(grip);
+  }
   const stand = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 1.45), MAT.timberDark);
   stand.position.y = 0.02;
   stand.castShadow = stand.receiveShadow = true;
@@ -376,12 +596,29 @@ function tree(x, z, scale) {
   trunk.position.y = 1.3;
   trunk.castShadow = true;
   g.add(trunk);
+  [[-0.75, 2.45, 0.75], [0.8, 2.6, -0.8]].forEach(([bx, by, rz]) => {
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 1.7, 6), MAT.timberDark);
+    branch.position.set(bx * 0.55, by, 0);
+    branch.rotation.z = rz;
+    branch.castShadow = true;
+    g.add(branch);
+  });
   const blobs = [[0, 3.4, 0, 1.7], [-1, 2.7, 0.3, 1.15], [1, 2.8, -0.2, 1.25], [0.3, 4.3, 0, 1.2]];
+  const greens = [MAT.sageDark, MAT.sage, MAT.leafLight, MAT.sage];
   blobs.forEach(([bx, by, bz, br], i) => {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 1), i % 2 ? MAT.sage : MAT.sageDark);
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 1), greens[i % greens.length]);
     m.position.set(bx, by, bz);
+    m.rotation.set(i * 0.7, i * 1.3, 0);
     m.castShadow = true;
     g.add(m);
+    for (let k = 0; k < 6; k++) {
+      const dot = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 0),
+        k % 3 ? MAT.blossom : MAT.cream);
+      const a = k * 2.4 + i * 1.7;
+      dot.position.set(bx + Math.cos(a) * br * 0.82, by + Math.sin(a * 1.3) * br * 0.55,
+        bz + br * 0.62);
+      g.add(dot);
+    }
   });
   g.position.set(x, -4.55, z);
   g.scale.setScalar(scale);
@@ -422,7 +659,7 @@ tree(-12, -8, 1.5); tree(12.5, -9, 1.7); tree(-6, -13, 1.9); tree(6.5, -13.5, 1.
 const clouds = [];
 for (let i = 0; i < 7; i++) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
+  const mat = new THREE.MeshStandardMaterial({ color: i % 2 ? 0xfff6e6 : 0xffffff, roughness: 1, transparent: true, opacity: 0.94, flatShading: true });
   for (let j = 0; j < 4; j++) {
     const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8 + (j % 3) * 0.35, 1), mat);
     puff.position.set(j * 1.05 - 1.6, Math.sin(j * 2.1) * 0.25, 0);
@@ -578,8 +815,11 @@ const hexGeo = new THREE.ExtrudeGeometry(hexShape, {
   depth: 0.34, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.045, bevelSegments: 2,
 });
 hexGeo.translate(0, 0, -0.17);
-const armGeo = new THREE.BoxGeometry(R * 0.98, R * 0.36, 0.1);
+const armGeo = new THREE.BoxGeometry(R * 0.98, R * 0.32, 0.11);
 armGeo.translate(R * 0.46, 0, 0);
+const grooveGeo = new THREE.BoxGeometry(R * 1.0, R * 0.46, 0.07);
+grooveGeo.translate(R * 0.46, 0, 0);
+const capGeo = new THREE.SphereGeometry(R * 0.17, 12, 9);
 const hubGeo = new THREE.CylinderGeometry(R * 0.3, R * 0.3, 0.12, 18);
 hubGeo.rotateX(Math.PI / 2);
 const pinGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.2, 12);
@@ -634,13 +874,11 @@ function buildBoard(level) {
     cx: (minX + maxX) / 2, cy: (minY + maxY) / 2,
   };
 
-  // Backboard: pale waxed linen inside the frame.
-  const linenTex = waxTex.clone();
-  linenTex.repeat.set(6, 5);
-  linenTex.needsUpdate = true;
+  // Backboard: painted sage board inside the frame (M5) — comb
+  // cells read against it instead of blending into wax wallpaper.
   const back = new THREE.Mesh(
     new THREE.BoxGeometry(boardBounds.w, boardBounds.h, 0.16),
-    new THREE.MeshStandardMaterial({ color: 0xe9d9ae, map: linenTex, roughness: 0.95 }));
+    new THREE.MeshStandardMaterial({ map: backboardTex, roughness: 0.95 }));
   back.position.set(boardBounds.cx, boardBounds.cy, -0.34);
   back.receiveShadow = true;
   board.add(back);
@@ -665,6 +903,54 @@ function buildBoard(level) {
     peg.castShadow = true;
     board.add(peg);
   });
+  // Inner trim + brass corner brackets: the frame is joined
+  // joinery, not four planks that happen to meet.
+  const trim = 0.09;
+  const mkTrim = (w, h, x, y) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1), MAT.timberDark);
+    m.position.set(x, y, -0.18);
+    board.add(m);
+  };
+  mkTrim(boardBounds.w, trim, boardBounds.cx, maxY - trim / 2);
+  mkTrim(boardBounds.w, trim, boardBounds.cx, minY + trim / 2);
+  mkTrim(trim, boardBounds.h, minX + trim / 2, boardBounds.cy);
+  mkTrim(trim, boardBounds.h, maxX - trim / 2, boardBounds.cy);
+  [[minX - rail / 2, maxY + rail / 2], [maxX + rail / 2, maxY + rail / 2],
+   [minX - rail / 2, minY - rail / 2], [maxX + rail / 2, minY - rail / 2]].forEach(([x, y]) => {
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.08), MAT.brass);
+    bracket.position.set(x, y, 0.16);
+    bracket.castShadow = true;
+    board.add(bracket);
+  });
+  // Hanging chains from the top rail, and the keeper's stencilled
+  // name plate for this frame screwed to it.
+  [-1, 1].forEach((side) => {
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.35, 6), MAT.iron);
+    chain.position.set(boardBounds.cx + side * (boardBounds.w / 2 - 0.82), maxY + rail + 0.58, -0.3);
+    chain.rotation.z = side * 0.22;
+    board.add(chain);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 16), MAT.iron);
+    hook.position.set(boardBounds.cx + side * (boardBounds.w / 2 - 0.98), maxY + rail + 0.08, -0.18);
+    board.add(hook);
+  });
+  {
+    const plateCanvas = document.createElement('canvas');
+    plateCanvas.width = 1024; plateCanvas.height = 104;
+    const g2 = plateCanvas.getContext('2d');
+    g2.fillStyle = '#654a2c'; g2.fillRect(0, 0, 1024, 104);
+    g2.strokeStyle = 'rgba(255,236,190,0.85)'; g2.lineWidth = 5;
+    g2.strokeRect(10, 10, 1004, 84);
+    g2.fillStyle = '#f7ecd2';
+    g2.font = '800 52px Georgia, serif';
+    g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    g2.fillText(`HIVE ${level.id} — ${level.name.toUpperCase()}`, 512, 56, 960);
+    const plateTex = new THREE.CanvasTexture(plateCanvas);
+    plateTex.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.3),
+      new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.8 }));
+    plate.position.set(boardBounds.cx, maxY + rail / 2, 0.14);
+    board.add(plate);
+  }
   // Easel legs so the frame stands in the meadow.
   [-1, 1].forEach((side) => {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.4, 0.3), MAT.timber);
@@ -682,26 +968,54 @@ function buildBoard(level) {
     const spinner = new THREE.Group();
     group.add(spinner);
 
-    const hex = new THREE.Mesh(hexGeo, cellFaceMat(cell));
+    let faceMat = cellFaceMat(cell);
+    if (cell.rotatable) {
+      // Each comb cell its own wax: a deterministic tint walk so
+      // the board is hand-poured, not stamped from one swatch.
+      faceMat = faceMat.clone();
+      faceMat.color = new THREE.Color().setHSL(
+        0.11 + ((cell.q * 3 + cell.r * 5) % 5) * 0.006,
+        0.62, 0.86 + ((cell.q + cell.r * 2) % 4) * 0.025);
+    }
+    const hex = new THREE.Mesh(hexGeo, faceMat);
     hex.castShadow = hex.receiveShadow = true;
     hex.userData.cellId = cell.id;
     spinner.add(hex);
+    const rimLine = new THREE.LineSegments(
+      new THREE.EdgesGeometry(hexGeo), MAT.waxRim);
+    rimLine.position.z = 0.012;
+    spinner.add(rimLine);
 
     // Channel arms in the authored orientation; the spinner carries
     // scramble + taps, so arms always match the sim mask.
     const arms = [];
     for (const d of cell.mask) {
+      // A carved groove under every channel: dark, wider, still —
+      // honey (or its absence) runs IN something.
+      const groove = new THREE.Mesh(grooveGeo, MAT.channelGroove);
+      groove.rotation.z = -d * Math.PI / 3;
+      groove.position.z = 0.21;
+      spinner.add(groove);
       const arm = new THREE.Mesh(armGeo, MAT.channelDry);
       arm.rotation.z = -d * Math.PI / 3;
-      arm.position.z = 0.24;
+      arm.position.z = 0.27;
       arm.castShadow = true;
       spinner.add(arm);
       arms.push(arm);
+      const cap = new THREE.Mesh(capGeo, MAT.channelDry);
+      const a = -d * Math.PI / 3;
+      cap.position.set(Math.cos(a) * R * 0.92, Math.sin(a) * R * 0.92, 0.27);
+      spinner.add(cap);
+      arms.push(cap);
     }
     const hub = new THREE.Mesh(hubGeo, MAT.channelDry);
-    hub.position.z = 0.24;
+    hub.position.z = 0.27;
     spinner.add(hub);
     arms.push(hub);
+    const hubRing = new THREE.Mesh(new THREE.TorusGeometry(R * 0.31, 0.035, 8, 24),
+      MAT.channelGroove);
+    hubRing.position.z = 0.3;
+    spinner.add(hubRing);
 
     if (cell.rotatable) {
       const pin = new THREE.Mesh(pinGeo, MAT.brass);
@@ -728,12 +1042,30 @@ function buildBoard(level) {
       strip.position.set(0, -R * 0.78, 0.28);
       strip.castShadow = true;
       group.add(strip);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 20), MAT.brass);
+      arch.position.z = 0.44;
+      group.add(arch);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.42, 4), MAT.terracotta);
+      roof.position.set(0, R * 0.82, 0.22);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.z = 0.72;
+      roof.castShadow = true;
+      group.add(roof);
     }
     if (cell.kind === 'target' && cell.label && cell.label.includes('flower')) {
       const centre = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10),
         new THREE.MeshStandardMaterial({ color: 0xf5b93f, roughness: 0.5 }));
       centre.position.z = 0.42;
       group.add(centre);
+      for (let k = 0; k < 3; k++) {
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.2, 9, 7), MAT.leaf);
+        const la = k * (Math.PI * 2 / 3) + 0.5;
+        leaf.position.set(Math.cos(la) * 0.38, Math.sin(la) * 0.38, 0.3);
+        leaf.scale.set(1.25, 0.5, 0.35);
+        leaf.rotation.z = la;
+        leaf.castShadow = true;
+        group.add(leaf);
+      }
       for (let k = 0; k < 6; k++) {
         const petal = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8),
           k % 2 ? MAT.petalPink : MAT.petal);
@@ -753,6 +1085,9 @@ function buildBoard(level) {
         larva.scale.set(0.85, 1.1, 0.7);
         larva.castShadow = true;
         group.add(larva);
+        const capDot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), MAT.brass);
+        capDot.position.set(lx, ly + 0.13, 0.5);
+        group.add(capDot);
       });
     }
     if (cell.kind === 'wasp') {
@@ -794,6 +1129,10 @@ function buildBoard(level) {
       crack.rotation.z = 0.7;
       crack.position.z = 0.27;
       group.add(crack);
+      const crack2 = new THREE.Mesh(new THREE.BoxGeometry(R * 0.7, 0.04, 0.03), MAT.timberDark);
+      crack2.rotation.z = -0.45;
+      crack2.position.set(0.08, -0.14, 0.27);
+      group.add(crack2);
     }
 
     // Fat non-rotating hit proxy: taps land on the cell you aimed
@@ -1053,6 +1392,10 @@ function refreshSeasonSky() {
   const k = screen === 'menu' ? 0 : Math.max(0, Math.min(1, state.turns / span));
   scene.background.copy(SKY_DAY).lerp(SKY_DUSK, k * k * 0.85);
   scene.fog.color.copy(FOG_DAY).lerp(FOG_DUSK, k * k * 0.8);
+  skyUniforms.topColor.value.setHex(0x7fb8e6).lerp(new THREE.Color(0x7d86c4), k * k * 0.8);
+  skyUniforms.midColor.value.setHex(0xa8d4ea).lerp(new THREE.Color(0xf2b879), k * k * 0.85);
+  skyUniforms.botColor.value.setHex(0xe8eec9).lerp(new THREE.Color(0xf7cf9a), k * k * 0.8);
+  sunDisc.position.set(10.6 - k * 15, 7.9 - k * 4.8, -26);
   sun.position.set(7 - k * 9, 11 - k * 6.5, 8);
   sun.intensity = 2.4 - k * 0.55;
 }
@@ -1119,6 +1462,17 @@ function refreshChannels(instant = false) {
 }
 
 function buildHiveCards() {
+  const fed = LEVELS.filter((lv) => save.best[lv.id]).length;
+  const ranks = LEVELS.map((lv) => save.best[lv.id] && save.best[lv.id].rank)
+    .filter(Boolean);
+  const tally = $('menu-progress');
+  if (tally) {
+    tally.textContent = fed === 0
+      ? "Keeper's tally — no frames fed yet. The round is yours."
+      : `Keeper's tally — ${fed} of ${LEVELS.length} frames fed` +
+        (ranks.length ? ` · best ranks ${ranks.join(' ')}` : '') +
+        (fed === LEVELS.length ? ' · the whole round, done clean.' : '.');
+  }
   const wrapEl = $('hive-cards');
   wrapEl.innerHTML = '';
   for (const lv of LEVELS) {
@@ -1645,6 +1999,16 @@ function animate() {
     cloud.position.x += dt * (0.14 + i * 0.02);
     if (cloud.position.x > 22) cloud.position.x = -22;
   });
+  birds.forEach((bird) => {
+    bird.g.position.x += dt * bird.speed;
+    bird.g.position.y += Math.sin(elapsed * 1.7 + bird.phase) * dt * 0.35;
+    if (bird.g.position.x > 24) bird.g.position.x = -24;
+    const flapB = Math.sin(elapsed * 9 + bird.phase * 3) * 0.55;
+    bird.wings[0].rotation.z = flapB;
+    bird.wings[1].rotation.z = -flapB;
+  });
+  motes.position.y = Math.sin(elapsed * 0.24) * 0.22;
+  motes.position.x = Math.sin(elapsed * 0.11) * 0.5;
 
   // Hover preview: the cell under the cursor lifts and rings in
   // sage — preview before commit, never an oracle.

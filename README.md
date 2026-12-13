@@ -5,10 +5,12 @@ are all askew: turn the comb cells one tap at a time and channel the
 honey from the hive entrance to every brood and flower cell — before
 your turns on the round run out.
 
-> **Status: v0.4.0 (M4), live.** Play it at
+> **Status: v0.5.0 (M5), live.** Play it at
 > https://namdev-muse.github.io/beekeepers-round/ — a 12-hour sprint
-> (game #43). Twelve hives, depth systems bound: nectar, wax
-> seals, season gusts and wasp holes.
+> (game #43). Twelve hives, depth systems bound (nectar, wax
+> seals, season gusts, wasp holes), PEAK graphics + menu pass:
+> gradient sky and sun, layered hills and fence, grooved honey
+> channels, stencilled frame plates, a keeper's-tally menu.
 
 ![Menu over the sunlit apiary](docs/screenshots/menu-1280x720.png)
 ![Honey flowing through the comb](docs/screenshots/gameplay-1280x720.png)
@@ -65,7 +67,9 @@ and naive cell-order play leaks into the wasp hole on hive 9.
   masks, connectivity flood, branch-and-bound exact solver) with no
   DOM, canvas or `Math.random`.
 - `game.js` owns the apiary scene (ACES tone mapping, soft shadows,
-  drifting bees, pollen bursts), input, generative Web Audio
+  gradient sky dome warmed by the season, layered hills/fence/
+  foreground clover, flat-shaded blossom trees, drifting bees,
+  swallows, pollen motes and bursts), input, generative Web Audio
   (wooden taps, a honey hum that lifts as cells connect, plucked
   apiary music) and the custom ledger UI.
 - Accessibility: volume, shake, flash, music, sfx, large-text and
