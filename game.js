@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.5.0 — 3D honeycomb routing puzzle.
+// The Beekeeper's Round v1.0.0 — 3D honeycomb routing puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. The sim lives
 // in physics.js (pure, deterministic); this file owns the apiary
 // scene, the comb board, input, juice and the ledger UI.

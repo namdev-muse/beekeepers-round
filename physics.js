@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.5.0 — pure deterministic sim.
+// The Beekeeper's Round v1.0.0 — pure deterministic sim.
 // No DOM, no canvas, no Math.random. A hexagonal comb hangs in a
 // timber hive frame; tap a comb cell to rotate it 60 degrees
 // clockwise (1 turn) and route honey from the hive entrance to
@@ -30,7 +30,7 @@
 //             round away ("wasp-leak"), so the ORDER cells are
 //             turned in becomes a decision, not just the count.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 
 export const DIRS = [
   { q: 1, r: 0, name: 'E' },

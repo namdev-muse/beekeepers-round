@@ -5,12 +5,14 @@ are all askew: turn the comb cells one tap at a time and channel the
 honey from the hive entrance to every brood and flower cell — before
 your turns on the round run out.
 
-> **Status: v0.5.0 (M5), live.** Play it at
+> **Status: v1.0.0, live.** Play it at
 > https://namdev-muse.github.io/beekeepers-round/ — a 12-hour sprint
-> (game #43). Twelve hives, depth systems bound (nectar, wax
-> seals, season gusts, wasp holes), PEAK graphics + menu pass:
-> gradient sky and sun, layered hills and fence, grooved honey
-> channels, stencilled frame plates, a keeper's-tally menu.
+> (game #43), released after the M6 gate: visual scorecard 2.6
+> average with no category below 2, and a final live playthrough
+> at par. Twelve hives, depth systems bound (nectar, wax seals,
+> season gusts, wasp holes), PEAK graphics + menu: gradient sky
+> and sun, layered hills and fence, grooved honey channels,
+> stencilled frame plates, a keeper's-tally menu.
 
 ![Menu over the sunlit apiary](docs/screenshots/menu-1280x720.png)
 ![Honey flowing through the comb](docs/screenshots/gameplay-1280x720.png)
