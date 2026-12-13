@@ -1,5 +1,32 @@
 # Devlog — The Beekeeper's Round
 
+## v0.3.0 — M3 feel & juice (2026-12-13)
+
+The comb now answers every tap in under a second, and says what
+happened. Turns queue per cell and play as distinct 60-degree
+tweens — lift toward the keeper, easeOutBack overshoot, settle
+click — so rapid number keys can never blur into the wrong cell
+(the M1 blemish, asserted in render-check: keys 3-1-3 turn
+exactly c,a,c). Each rotatable cell wears a stamped brass badge
+with its number key, taps land on fat non-rotating hit proxies,
+and the cell under the cursor lifts inside a sage ring before
+you commit. Honey no longer flips the whole route at once: it
+lights cell-by-cell along its actual path, staggered by BFS
+distance from the entrance, with a droplet burst and an amber
+ring where a target starts drinking; break a fed route and the
+honey retreats instantly with a named "thirsty again" pop and a
+falling tone. Bees gather and orbit fed cells, scatter when the
+round is spent while the honey drains back out of the comb.
+Denied work wiggles the pinned cell and shakes the ledger.
+Audio identity: every numbered cell knocks at its own pentatonic
+pitch, an ambient bee hum lifts in pitch and swell as cells
+drink, low-daylight warnings tick at three turns left, buttons
+tick on hover. HUD numbers pulse on change, the rank badge
+stamps in, the score counts up, and the final frame's complete
+screen no longer shows two identical back buttons (M2 blemish).
+Motion-sequence evidence (lift -> turn -> flow -> settle) lives
+in docs/screenshots/motion-*.png.
+
 ## v0.2.0 — M2 level craft (2026-12-13)
 
 Twelve hives on the round. The M1 pars (16 / 18 / 18) pretended at
