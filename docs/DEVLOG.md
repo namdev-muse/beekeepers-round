@@ -1,5 +1,36 @@
 # Devlog — The Beekeeper's Round
 
+## v0.4.0 — M4 depth systems bind (2026-12-13)
+
+The sealed pages open, one system at a time, then combined under
+pressure. Hive 4 binds **nectar stock**: every rotation drinks
+one, sealing drinks none, and running dry is a named fail rather
+than a soft-lock. Hive 5 binds **wax seals + the season gust**: at
+a named turn a gust knocks a named cell back two steps
+widdershins — seal it first (seal chip then tap, S, or right-click)
+for one turn and no nectar, or fix it for two turns and two
+nectar. Gust cells are chosen so the gust can never solve a cell
+for free. Hive 6 adds the **season deadline**, the last winning
+turn, with the sun visibly dropping and the sky warming as it
+nears. Hive 7 adds **wasp holes**: honey channelled in leaks the
+round, so the order cells are turned in becomes a decision —
+wasp placements were searched so a leak is genuinely reachable in
+normal play yet a safe order always exists. Hives 8-12 combine
+everything with tightening stock: exact nectar on 9 and 12, two
+gusts on 10-12, deadlines one turn past par. Par now counts every
+forced turn (rotations + seals) and rises strictly 14 -> 25; the
+exact solver certifies par and constructs a wasp-safe action
+order that replays through the public inputs. Ablation evidence in
+the test suite: the never-seal fix route starves on exact nectar
+but wins with nectar removed, hive 9 is solver-unwinnable with no
+seals, a slow route fails season-turned but wins without the
+season, and naive cell-order play leaks into hive 9's wasp hole.
+In the world: sealed cells wear a stamped wax cap, gust cells
+carry a swirling leaf marker until the gust spends itself, the
+wasp herself watches from her hole, ledger chips go live with a
+nectar meter and an arming seal stamp, and conserving nectar or
+wax pays in the score.
+
 ## v0.3.0 — M3 feel & juice (2026-12-13)
 
 The comb now answers every tap in under a second, and says what
