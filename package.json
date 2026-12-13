@@ -1,0 +1,20 @@
+{
+  "name": "beekeepers-round",
+  "version": "0.1.0",
+  "description": "The Beekeeper's Round — a 3D honeycomb routing puzzle. Turn the comb cells and channel honey from the hive entrance to every brood and flower cell before your turns run out.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "serve": "python3 -m http.server 8967",
+    "smoke": "node --max-old-space-size=4096 tests/smoke.js",
+    "bot": "node --max-old-space-size=4096 tests/bot.js",
+    "render-check": "node tests/render-check.js",
+    "tail-check": "node tests/tail-check.js",
+    "screenshots": "node tests/screenshots.js",
+    "test": "node --max-old-space-size=4096 tests/smoke.js && node --max-old-space-size=4096 tests/bot.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

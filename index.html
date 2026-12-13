@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Beekeeper's Round — a honeycomb routing puzzle</title>
+<meta name="description" content="The Beekeeper's Round: a 3D honeycomb routing puzzle. Turn the comb cells, channel the honey from the hive entrance to every brood and flower cell, and finish the round before your turns run out.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css?v=0.1.0">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="vignette" class="vignette" aria-hidden="true"></div>
+<div id="flash" class="flash" aria-hidden="true"></div>
+
+<!-- HUD: a timber hive rail; turns left is the biggest number -->
+<div id="hud" class="hidden">
+  <div class="hud-rail">
+    <span id="hud-hive">Hive 1 — First Frame</span>
+    <span id="hud-turns-left" title="Turns left on the round">◐ 19</span>
+    <span id="hud-turns">Turn 0 / 19 · par 16</span>
+    <span id="hud-targets" title="Brood and flower cells drinking">Fed 0/1</span>
+    <span id="hud-score">0 pts</span>
+    <button id="btn-mute-hud" class="icon-btn" type="button" aria-label="Toggle sound">♪</button>
+    <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game">II</button>
+  </div>
+  <div class="hud-track" aria-hidden="true"><span id="hud-bar"></span><span id="hud-par-marker" title="Par"></span></div>
+</div>
+
+<!-- Apiary ledger: who must drink, and where the honey stands -->
+<div id="ledger" class="hidden" aria-label="Apiary ledger">
+  <p class="ledger-title">Apiary ledger</p>
+  <div id="ledger-rows"></div>
+  <div class="chip-row">
+    <button id="chip-nectar" class="chip chip-locked" type="button">? Nectar</button>
+    <button id="chip-seal" class="chip chip-locked" type="button">? Wax seal</button>
+    <button id="chip-season" class="chip chip-locked" type="button">? Season</button>
+  </div>
+  <p id="hint" class="hint"></p>
+</div>
+
+<p id="controls-line" class="hidden">Tap a comb cell to turn it · 1–8 turn a cell · arrows choose · Enter turns · R fresh frame · P pause · M mute</p>
+
+<div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
+<div id="intro" class="intro" aria-hidden="true"><span id="intro-text"></span></div>
+<div id="pops" class="pops" aria-hidden="true"></div>
+<div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+<!-- Main menu over the live sunlit apiary -->
+<div id="screen-menu" class="overlay open">
+  <div class="panel panel-menu">
+    <div class="menu-cols"><div class="menu-left">
+      <p class="title-comb" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></p>
+      <h1>The Beekeeper's<br>Round</h1>
+      <p class="title-sub">— turn the comb · channel the honey —</p>
+      <p class="menu-blurb">Morning in the apiary, and the frames are all
+        askew. Turn the comb cells one tap at a time and route the honey
+        from the hive entrance to every brood and flower cell — before
+        your turns on the round run out.</p>
+      <button id="btn-play" class="btn btn-primary" type="button">Begin the round</button>
+    </div><div class="menu-right">
+      <p class="menu-label">Frames on today's round</p>
+      <div id="hive-cards" class="hive-cards"></div>
+      <div class="menu-row">
+        <button id="btn-how" class="btn btn-secondary" type="button">How to keep bees</button>
+        <button id="btn-settings" class="btn btn-secondary" type="button">Settings</button>
+        <button id="btn-mute" class="btn btn-secondary" type="button">Sound: on</button>
+      </div>
+      <p class="menu-foot">One tap, one turn · honey only flows where channels meet</p>
+    </div></div>
+  </div>
+</div>
+
+<div id="screen-how" class="overlay">
+  <div class="panel">
+    <h2>How to keep bees</h2>
+    <ul class="how-list">
+      <li><strong>Turn</strong> a comb cell 60° clockwise with one tap (or keys 1–8, or arrows + Enter). Every tap is one turn.</li>
+      <li>Honey flows from the <strong>hive entrance</strong> through channels that meet edge to edge. Glowing amber shows where the honey <em>is</em> — never where it should go.</li>
+      <li>Win by feeding <strong>every brood and flower cell</strong> on the frame within the turn budget. Match par for rank S.</li>
+      <li>Pinned frames — entrance, brood, decoys — cannot turn. Work that cannot be done is refused by name and costs nothing.</li>
+      <li>A tee cell forks the honey two ways. Decoy frames carry channels that lead nowhere worth going.</li>
+      <li><strong>Sealed pages of the ledger:</strong> nectar stock, wax seals and the turning season arrive in later frames. The “?” chips mark where they will bind.</li>
+    </ul>
+    <button id="btn-how-back" class="btn btn-primary" type="button">Back to the apiary</button>
+  </div>
+</div>
+
+<div id="screen-settings" class="overlay">
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="setting">Volume <input type="range" id="set-volume" min="0" max="100" value="80"></label>
+    <label class="setting"><input type="checkbox" id="set-shake" checked> Screen shake</label>
+    <label class="setting"><input type="checkbox" id="set-flash" checked> Sun flashes</label>
+    <label class="setting"><input type="checkbox" id="set-music" checked> Apiary music</label>
+    <label class="setting"><input type="checkbox" id="set-sfx" checked> Sound effects</label>
+    <label class="setting"><input type="checkbox" id="set-text"> Large text</label>
+    <label class="setting"><input type="checkbox" id="set-contrast"> High contrast panels</label>
+    <button id="btn-settings-back" class="btn btn-primary" type="button">Back</button>
+  </div>
+</div>
+
+<div id="screen-pause" class="overlay">
+  <div class="panel">
+    <h2>Shade and lemonade</h2>
+    <p class="panel-blurb">The bees wait. The round does not burn turns while you rest.</p>
+    <button id="btn-resume" class="btn btn-primary" type="button">Back to the frame</button>
+    <button id="btn-restart-pause" class="btn btn-secondary" type="button">Fresh frame</button>
+    <button id="btn-quit-pause" class="btn btn-secondary" type="button">Back to the round list</button>
+  </div>
+</div>
+
+<div id="screen-complete" class="overlay">
+  <div class="panel">
+    <p class="title-comb" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></p>
+    <h2 id="complete-title">The frame is fed</h2>
+    <p id="complete-rank" class="rank-badge">S</p>
+    <p id="complete-line" class="panel-blurb"></p>
+    <p id="complete-score" class="score-line"></p>
+    <button id="btn-next" class="btn btn-primary" type="button">Next frame</button>
+    <button id="btn-replay" class="btn btn-secondary" type="button">Work it again</button>
+    <button id="btn-menu-complete" class="btn btn-secondary" type="button">Back to the round list</button>
+  </div>
+</div>
+
+<div id="screen-gameover" class="overlay">
+  <div class="panel">
+    <h2 id="gameover-title">The round is spent</h2>
+    <p id="gameover-line" class="panel-blurb"></p>
+    <p id="gameover-score" class="score-line"></p>
+    <button id="btn-retry" class="btn btn-primary" type="button">Work the frame fresh</button>
+    <button id="btn-menu-gameover" class="btn btn-secondary" type="button">Back to the round list</button>
+  </div>
+</div>
+
+<script type="module" src="game.js?v=0.1.0"></script>
+</body>
+</html>
