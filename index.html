@@ -6,7 +6,7 @@
 <title>The Beekeeper's Round — a honeycomb routing puzzle</title>
 <meta name="description" content="The Beekeeper's Round: a 3D honeycomb routing puzzle. Turn the comb cells, channel the honey from the hive entrance to every brood and flower cell, and finish the round before your turns run out.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.3.0">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 {
   "imports": {
@@ -44,10 +44,11 @@
     <button id="chip-seal" class="chip chip-locked" type="button">? Wax seal</button>
     <button id="chip-season" class="chip chip-locked" type="button">? Season</button>
   </div>
+  <p id="system-line" class="system-line"></p>
   <p id="hint" class="hint"></p>
 </div>
 
-<p id="controls-line" class="hidden">Tap a comb cell to turn it · its stamped number key turns it too · arrows choose · Enter turns · R fresh frame · P pause · M mute</p>
+<p id="controls-line" class="hidden">Tap a cell to turn it · number keys turn · arrows choose · Enter turns · S seals · R fresh frame · P pause · M mute</p>
 
 <div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
 <div id="intro" class="intro" aria-hidden="true"><span id="intro-text"></span></div>
@@ -88,7 +89,10 @@
       <li>Win by feeding <strong>every brood and flower cell</strong> on the frame within the turn budget. Match par for rank S.</li>
       <li>Pinned frames — entrance, brood, decoys — cannot turn. Work that cannot be done is refused by name and costs nothing.</li>
       <li>A tee cell forks the honey two ways; a threefold cell opens every other edge; a cross comb feeds four ways. Decoy frames carry channels that lead nowhere worth going.</li>
-      <li><strong>Sealed pages of the ledger:</strong> nectar stock, wax seals and the turning season arrive in later frames. The “?” chips mark where they will bind.</li>
+      <li><strong>Nectar stock</strong> (from hive 4): every turn of comb drinks one nectar. Run dry and the round ends — plan the route before you spend.</li>
+      <li><strong>Wax seals and the gust</strong> (from hive 5): at a named turn a gust knocks a named cell back two steps. Seal that cell in wax first (seal chip, then tap it — or S, or right-click) and it holds. Sealing costs one turn and no nectar, but a sealed cell never turns again.</li>
+      <li><strong>The turning season</strong> (from hive 6): the season ends at a named turn, budget or no budget. Watch the sun drop as it nears.</li>
+      <li><strong>Wasp holes</strong> (from hive 7): honey channelled into a wasp hole leaks the round away. The order you turn cells in matters — set the cells by the hole before you connect them.</li>
     </ul>
     <button id="btn-how-back" class="btn btn-primary" type="button">Back to the apiary</button>
   </div>
@@ -141,6 +145,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=0.3.0"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>

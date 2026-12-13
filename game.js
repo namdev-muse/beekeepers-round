@@ -1,4 +1,4 @@
-// The Beekeeper's Round v0.3.0 — 3D honeycomb routing puzzle.
+// The Beekeeper's Round v0.4.0 — 3D honeycomb routing puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. The sim lives
 // in physics.js (pure, deterministic); this file owns the apiary
 // scene, the comb board, input, juice and the ledger UI.
@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import {
   VERSION, LEVELS, levelById, createGame, applyAction, scoreFor,
   rankFor, rotatableCells, targetCells, cellDef, DIRS, liveMask, cellKey,
+  gustsOf,
 } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -136,6 +137,16 @@ function humLift(targets) {
   [1, 1.25, 1.5].forEach((m, i) =>
     tone(base * m, 0.42, { type: 'sine', gain: 0.11, delay: i * 0.07 }));
   tone(base * 2, 0.4, { type: 'sine', gain: 0.045, slideTo: base * 3, delay: 0.16 });
+}
+function sealSound() {
+  // Warm wax pressed home: a soft low thud with a sticky top.
+  tone(147, 0.22, { type: 'sine', gain: 0.2, slideTo: 98 });
+  tone(587, 0.09, { type: 'triangle', gain: 0.05, delay: 0.03 });
+}
+function gustSound() {
+  // Wind through the frames: a falling breath, then leaves.
+  tone(740, 0.5, { type: 'sine', gain: 0.07, slideTo: 220 });
+  tone(1180, 0.34, { type: 'triangle', gain: 0.035, slideTo: 340, delay: 0.06 });
 }
 function buzz() {
   tone(98, 0.22, { type: 'square', gain: 0.07, slideTo: 82 });
@@ -297,6 +308,14 @@ const MAT = {
   terracotta: new THREE.MeshStandardMaterial({ color: 0xc1663e, roughness: 0.85 }),
   whitePaint: new THREE.MeshStandardMaterial({ color: 0xf2ead6, roughness: 0.8 }),
   darkHole: new THREE.MeshStandardMaterial({ color: 0x2c1c0c, roughness: 1 }),
+  waspFace: new THREE.MeshStandardMaterial({ color: 0x6e5a3a, map: timberTex, roughness: 0.95 }),
+  waspStripe: new THREE.MeshStandardMaterial({ color: 0xe8c51c, roughness: 0.5 }),
+  waspDark: new THREE.MeshStandardMaterial({ color: 0x241a0c, roughness: 0.65 }),
+  waxCap: new THREE.MeshStandardMaterial({
+    color: 0xf3d98b, map: waxTex, roughness: 0.45,
+    emissive: 0x8a5a10, emissiveIntensity: 0.18,
+  }),
+  leaf: new THREE.MeshStandardMaterial({ color: 0x6f9a52, roughness: 0.85 }),
 };
 
 // ------------------------------------------------------------------
@@ -595,6 +614,7 @@ const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
 function cellFaceMat(cell) {
   if (cell.kind === 'entrance') return MAT.entrance;
+  if (cell.kind === 'wasp') return MAT.waspFace;
   if (cell.kind === 'decoy') return MAT.decoy;
   if (cell.kind === 'target') return cell.label && cell.label.includes('flower') ? MAT.flower : MAT.brood;
   return MAT.wax;
@@ -735,6 +755,40 @@ function buildBoard(level) {
         group.add(larva);
       });
     }
+    if (cell.kind === 'wasp') {
+      // A wasp hole: dark mouth in grey timber, and the wasp
+      // herself — yellow-banded, narrow-waisted, watching.
+      const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), MAT.darkHole);
+      mouth.position.z = 0.4;
+      group.add(mouth);
+      const abdomen = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), MAT.waspStripe);
+      abdomen.position.set(0.1, -0.26, 0.52);
+      abdomen.scale.set(1.25, 0.85, 0.8);
+      abdomen.rotation.z = -0.5;
+      abdomen.castShadow = true;
+      group.add(abdomen);
+      [-0.08, 0.05].forEach((ox) => {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.045, 8, 16), MAT.waspDark);
+        band.position.set(0.1 + ox, -0.26 - ox * 0.5, 0.52);
+        band.rotation.y = Math.PI / 2;
+        band.rotation.z = -0.5;
+        group.add(band);
+      });
+      const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), MAT.waspDark);
+      thorax.position.set(-0.14, -0.13, 0.52);
+      group.add(thorax);
+      [-1, 1].forEach((side) => {
+        const wing = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff, transparent: true, opacity: 0.5,
+            side: THREE.DoubleSide, roughness: 0.3,
+          }));
+        wing.position.set(-0.16, -0.08, 0.5 + side * 0.1);
+        wing.rotation.x = -Math.PI / 2.6 * side;
+        wing.rotation.z = 0.5;
+        group.add(wing);
+      });
+    }
     if (cell.kind === 'decoy') {
       const crack = new THREE.Mesh(new THREE.BoxGeometry(R * 1.15, 0.045, 0.03), MAT.timberDark);
       crack.rotation.z = 0.7;
@@ -759,9 +813,46 @@ function buildBoard(level) {
       group.add(badge);
     }
 
+    // Wax seal cap: hidden until the keeper seals this cell, then
+    // a stamped wax disc sits over the pin — sealed reads at a
+    // glance, in a still frame, without opening the ledger.
+    let sealCap = null;
+    if (cell.rotatable) {
+      sealCap = new THREE.Group();
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.52, R * 0.58, 0.14, 6), MAT.waxCap);
+      disc.rotation.x = Math.PI / 2;
+      disc.rotation.z = Math.PI / 6;
+      disc.castShadow = true;
+      sealCap.add(disc);
+      const stamp = new THREE.Mesh(new THREE.TorusGeometry(R * 0.3, 0.035, 8, 6), MAT.brass);
+      stamp.rotation.z = Math.PI / 6;
+      stamp.position.z = 0.09;
+      sealCap.add(stamp);
+      sealCap.position.z = 0.52;
+      sealCap.visible = false;
+      group.add(sealCap);
+    }
+    // Gust marker: a wind-swirl of leaves over the cell the season
+    // will knock, shown until the gust has spent itself.
+    let gustMark = null;
+    if (gustsOf(level).some((g) => g.cell === cell.id)) {
+      gustMark = new THREE.Group();
+      for (let k = 0; k < 5; k++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.44, 5),
+          k % 2 ? MAT.leaf : MAT.sage);
+        const a = k * (Math.PI * 2 / 5);
+        leaf.position.set(Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0);
+        leaf.rotation.z = a + Math.PI / 2.4;
+        leaf.castShadow = true;
+        gustMark.add(leaf);
+      }
+      gustMark.position.set(R * 0.78, R * 1.02, 0.72);
+      group.add(gustMark);
+    }
+
     board.add(group);
     cellViews.set(cell.id, {
-      group, spinner, arms, cell, x, y, hit,
+      group, spinner, arms, cell, x, y, hit, sealCap, gustMark, sealPop: 0,
       idx: rotIndex.has(cell.id) ? rotIndex.get(cell.id) : -1,
       rotZ: -cell.rot * Math.PI / 3,
       targetRotZ: -cell.rot * Math.PI / 3,
@@ -816,10 +907,12 @@ let trauma = 0;
 let lastFeedback = '';
 let elapsed = 0;
 let hoveredId = null;
+let sealMode = false; // next tap seals instead of turning
 let prevConnected = new Set();
 let prevHud = { left: null, targets: null };
 const feedbackCounts = {
   rotations: 0, denials: 0, connects: 0, retreats: 0, wins: 0, fails: 0,
+  seals: 0, gusts: 0, gustsBlocked: 0,
 };
 
 function selectedCell() {
@@ -890,8 +983,78 @@ function refreshHud() {
     const fed = state.connected.includes(t.id);
     return `<div class="ledger-row${fed ? ' fed' : ''}"><span>${t.label}</span>` +
       `<span class="state">${fed ? 'drinking ✓' : 'thirsty'}</span></div>`;
-  }).join('');
-  $('ledger-rows').innerHTML = rows;
+  });
+  if (level.cells.some((c) => c.kind === 'wasp')) {
+    rows.push('<div class="ledger-row wasp-row"><span>Wasp hole</span>' +
+      '<span class="state">keep honey out</span></div>');
+  }
+  $('ledger-rows').innerHTML = rows.join('');
+  refreshChips();
+  refreshSeasonSky();
+}
+
+// The three ledger chips stop being sealed pages as their systems
+// bind: nectar stock, wax seals in hand, season deadline + gusts.
+// Before that they stay "?" pages that explain themselves.
+function refreshChips() {
+  const systems = level.systems || {};
+  const nectarChip = $('chip-nectar');
+  const sealChip = $('chip-seal');
+  const seasonChip = $('chip-season');
+  if (typeof systems.nectar === 'number') {
+    nectarChip.textContent = `Nectar ${state.nectar}`;
+    nectarChip.className = 'chip chip-live' + (state.nectar <= 2 ? ' chip-low' : '');
+    nectarChip.style.setProperty('--fill',
+      `${Math.max(0, Math.min(100, (state.nectar / systems.nectar) * 100))}%`);
+  } else {
+    nectarChip.textContent = '? Nectar';
+    nectarChip.className = 'chip chip-locked';
+    nectarChip.style.removeProperty('--fill');
+  }
+  if (state.sealsLeft !== null || systems.seals) {
+    sealChip.textContent = sealMode
+      ? `Seal which cell? (${state.sealsLeft})`
+      : `Wax seal ×${state.sealsLeft}`;
+    sealChip.className = 'chip chip-live chip-seal' +
+      (sealMode ? ' chip-armed' : '') + (state.sealsLeft === 0 ? ' chip-low' : '');
+  } else {
+    sealChip.textContent = '? Wax seal';
+    sealChip.className = 'chip chip-locked';
+  }
+  const gusts = gustsOf(level);
+  const nextGust = gusts.find((g, i) => !state.gustsFired.includes(i));
+  if (typeof systems.deadline === 'number' || gusts.length) {
+    const cellNo = (id) => rotatableCells(level).findIndex((c) => c.id === id) + 1;
+    seasonChip.textContent = typeof systems.deadline === 'number'
+      ? `Season ends ${systems.deadline}` : 'Turning season';
+    seasonChip.className = 'chip chip-live' +
+      (typeof systems.deadline === 'number' &&
+       systems.deadline - state.turns <= 3 && state.status === 'playing'
+        ? ' chip-low' : '');
+    $('system-line').textContent = nextGust
+      ? `Gust at turn ${nextGust.turn} knocks cell ${cellNo(nextGust.cell)} back two steps${state.sealed.includes(nextGust.cell) ? ' — sealed, it will hold' : ''}.`
+      : (gusts.length ? 'The gust has spent itself.' : '');
+  } else {
+    seasonChip.textContent = '? Season';
+    seasonChip.className = 'chip chip-locked';
+    $('system-line').textContent = '';
+  }
+}
+
+// The season is visible in the world, not only in the ledger: as
+// the deadline nears the sun drops and the sky warms toward dusk.
+const SKY_DAY = new THREE.Color(0x9fd0ec);
+const SKY_DUSK = new THREE.Color(0xf2b879);
+const FOG_DAY = new THREE.Color(0xc4e2d9);
+const FOG_DUSK = new THREE.Color(0xe8c9a0);
+function refreshSeasonSky() {
+  const systems = level.systems || {};
+  const span = typeof systems.deadline === 'number' ? systems.deadline : level.budget;
+  const k = screen === 'menu' ? 0 : Math.max(0, Math.min(1, state.turns / span));
+  scene.background.copy(SKY_DAY).lerp(SKY_DUSK, k * k * 0.85);
+  scene.fog.color.copy(FOG_DAY).lerp(FOG_DUSK, k * k * 0.8);
+  sun.position.set(7 - k * 9, 11 - k * 6.5, 8);
+  sun.intensity = 2.4 - k * 0.55;
 }
 
 // BFS distance from the entrance across mutually open channels,
@@ -969,17 +1132,28 @@ function buildHiveCards() {
       `<span class="card-hex">${locked ? '?' : lv.id}</span>` +
       `<span class="card-main"><span class="card-name">${locked ? 'Sealed frame' : lv.name}</span><br>` +
       `<span class="card-sub">${locked ? 'Feed the frame before it' :
-        `${targetCells(lv).length} to feed · par ${lv.par} · ${lv.budget} turns`}</span></span>` +
+        `${targetCells(lv).length} to feed · par ${lv.par} · ${lv.budget} turns${systemTags(lv)}`}</span></span>` +
       `<span class="card-best">${best ? `${best.rank} · ${best.score}` : ''}</span>`;
     btn.addEventListener('click', () => { ensureAudio(); startLevel(lv.id); });
     wrapEl.appendChild(btn);
   }
 }
 
+function systemTags(lv) {
+  const systems = lv.systems || {};
+  const tags = [];
+  if (typeof systems.nectar === 'number') tags.push('nectar');
+  if (systems.seals) tags.push('wax seal');
+  if (gustsOf(lv).length) tags.push('gust');
+  if (systems.wasp) tags.push('wasp hole');
+  return tags.length ? ` · ${tags.join(' · ')}` : '';
+}
+
 function startLevel(id) {
   level = levelById(id);
   state = createGame(level);
   selectedIdx = 0;
+  sealMode = false;
   screen = 'playing';
   if (document.activeElement) document.activeElement.blur();
   bees.forEach((bee) => { bee.scatter = 0; });
@@ -994,6 +1168,7 @@ function startLevel(id) {
 
 function toMenu() {
   screen = 'menu';
+  sealMode = false;
   level = LEVELS[0];
   state = createGame(level);
   buildBoard(level);
@@ -1031,7 +1206,8 @@ function endRound() {
     $('complete-title').textContent = 'The frame is fed';
     $('complete-rank').textContent = rank;
     $('complete-line').textContent =
-      `Every cell drinking in ${state.turns} turns (par ${level.par}). ` +
+      `Every cell drinking in ${state.turns} turns (par ${level.par})` +
+      (state.nectar !== null ? `, with ${state.nectar} nectar to spare` : '') + '. ' +
       (rank === 'S' ? 'The queen herself could not have turned it cleaner.' :
        rank === 'A' ? 'A tidy round, keeper.' : 'Fed is fed — the bees approve.');
     const scoreEl = $('complete-score');
@@ -1057,8 +1233,10 @@ function endRound() {
     trauma = Math.min(1, trauma + 0.35);
     const reasons = {
       'budget-spent': 'The turns ran out with cells still thirsty. The comb keeps its secrets — turn it fresh.',
-      'season-turned': 'The season turned before the frame was fed.',
+      'season-turned': 'The season turned before the frame was fed. Seal early, turn with purpose.',
       'wasp-leak': 'Honey leaked into a wasp hole. The wasps send their thanks.',
+      'nectar-dry': 'The nectar stock ran dry with cells still thirsty. Sealing drinks no nectar — spend wax, not honey.',
+      'sealed-shut': 'Every cell sealed in wax, and still thirsty. A seal is forever; place it last, not first.',
     };
     $('gameover-title').textContent = 'The round is spent';
     $('gameover-line').textContent = reasons[state.failReason] || reasons['budget-spent'];
@@ -1108,6 +1286,62 @@ function doAction(action) {
     const idx = rotatableCells(level).findIndex((c) => c.id === action.cell);
     if (idx >= 0) selectedIdx = idx;
   }
+  if (action.type === 'seal') {
+    feedbackCounts.seals++;
+    lastFeedback = 'seal';
+    sealMode = false;
+    const view = cellViews.get(action.cell);
+    sealSound();
+    if (view) {
+      view.sealPop = 1;
+      if (view.sealCap) view.sealCap.visible = true;
+      burst(view.x, view.y, 0.72, 22, 1.1);
+      pop('Sealed in wax', view.x, view.y + 0.85);
+    }
+    const idx = rotatableCells(level).findIndex((c) => c.id === action.cell);
+    if (idx >= 0) selectedIdx = idx;
+    toast('Sealed fast. That cell will not turn again — gust or no gust.');
+  }
+  // Season gust: leaves, a knocked-back cell, or wax holding firm.
+  if (result.events && result.events.gust) {
+    const gust = result.events.gust;
+    const view = cellViews.get(gust.cell);
+    const cellNo = rotatableCells(level).findIndex((c) => c.id === gust.cell) + 1;
+    gustSound();
+    bees.forEach((bee) => { bee.scatter = Math.max(bee.scatter, 0.55); });
+    if (gust.blocked) {
+      feedbackCounts.gustsBlocked++;
+      lastFeedback = 'gust-blocked';
+      if (view) {
+        burst(view.x, view.y + 0.4, 0.72, 26, 1.5);
+        pop('The wax holds', view.x, view.y + 0.95);
+      }
+      toast(`The gust breaks on cell ${cellNo}'s wax seal. It holds.`);
+    } else {
+      feedbackCounts.gusts++;
+      lastFeedback = 'gust';
+      if (view) {
+        queueGustTurn(view);
+        burst(view.x, view.y + 0.4, 0.72, 34, 1.9);
+        pop(`Gust! Cell ${cellNo} knocked back`, view.x, view.y + 0.95, 'retreat');
+      }
+      toast(`A gust knocks cell ${cellNo} back two steps. Two turns to fix it — or seal earlier next time.`);
+      if (settings.shake) trauma = Math.min(1, trauma + 0.22);
+    }
+    if (view && view.gustMark) view.gustMark.visible = false;
+  } else if (state.status === 'playing') {
+    // Preview the next gust two turns out, while sealing is cheap.
+    const nextGust = gustsOf(level).find((g, i) => !state.gustsFired.includes(i));
+    if (nextGust && nextGust.turn - state.turns === 2 &&
+        !state.sealed.includes(nextGust.cell)) {
+      const cellNo = rotatableCells(level).findIndex((c) => c.id === nextGust.cell) + 1;
+      warningTick(2);
+      toast(`Wind rising: a gust knocks cell ${cellNo} at turn ${nextGust.turn}. Seal it, or budget the fix.`);
+    } else if (state.nectar === 2) {
+      warningTick(2);
+      toast('Two nectar left in the stock. Every turn of comb drinks one.');
+    }
+  }
   if (result.events && result.events.targetsGained > 0) {
     feedbackCounts.connects += result.events.targetsGained;
     lastFeedback = 'connect';
@@ -1145,7 +1379,15 @@ function queueTurn(view) {
   view.tweenQueue.push(view.targetRotZ);
   view.pop = 1;
 }
+// A gust knocks a cell back two steps widdershins: the spinner
+// sweeps the other way, twice as far, so weather reads as weather.
+function queueGustTurn(view) {
+  view.targetRotZ += 2 * Math.PI / 3;
+  view.tweenQueue.push(view.targetRotZ);
+  view.pop = 1;
+}
 function rotateCell(id) { return doAction({ type: 'rotate', cell: id }); }
+function sealCell(id) { return doAction({ type: 'seal', cell: id }); }
 
 // ------------------------------------------------------------------
 // Input: raycast taps, keys 1-8, arrows + Enter, R/P/M/Esc
@@ -1176,13 +1418,28 @@ renderer.domElement.addEventListener('pointerup', (ev) => {
   raycaster.setFromCamera(pointer, camera);
   const proxies = [...cellViews.values()].map((v) => v.hit);
   const hits = raycaster.intersectObjects(proxies, false);
-  if (hits.length) rotateCell(hits[0].object.userData.cellId);
+  if (hits.length) {
+    const id = hits[0].object.userData.cellId;
+    if (sealMode) sealCell(id);
+    else rotateCell(id);
+  }
+});
+// Right-click a cell to seal it where it stands.
+renderer.domElement.addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  if (screen !== 'playing') return;
+  pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const proxies = [...cellViews.values()].map((v) => v.hit);
+  const hits = raycaster.intersectObjects(proxies, false);
+  if (hits.length) sealCell(hits[0].object.userData.cellId);
 });
 
 window.addEventListener('keydown', (ev) => {
   const key = ev.key.toLowerCase();
   // Holding a key down must not spam turns — one tap, one turn.
-  if (ev.repeat && (key === 'enter' || key === ' ' || (key >= '1' && key <= '8'))) return;
+  if (ev.repeat && (key === 'enter' || key === ' ' || key === 's' || (key >= '1' && key <= '8'))) return;
   if (key === 'm') { toggleMute(); return; }
   if (screen === 'playing') {
     const cells = rotatableCells(level);
@@ -1200,6 +1457,8 @@ window.addEventListener('keydown', (ev) => {
     } else if (key === 'enter' || key === ' ') {
       ev.preventDefault();
       rotateCell(selectedCell().id);
+    } else if (key === 's') {
+      sealCell(selectedCell().id);
     } else if (key === 'r') {
       startLevel(level.id);
     } else if (key === 'p' || key === 'escape') {
@@ -1262,14 +1521,48 @@ $('btn-replay').addEventListener('click', () => startLevel(level.id));
 $('btn-menu-complete').addEventListener('click', toMenu);
 $('btn-retry').addEventListener('click', () => startLevel(level.id));
 $('btn-menu-gameover').addEventListener('click', toMenu);
-const sealedPages = {
-  'chip-nectar': 'A sealed page: nectar stock will limit your turning in later frames.',
-  'chip-seal': 'A sealed page: wax seals will lock a cell fast in later frames.',
-  'chip-season': 'A sealed page: the turning season will set deadlines in later frames.',
-};
-for (const [id, text] of Object.entries(sealedPages)) {
-  $(id).addEventListener('click', () => { ensureAudio(); toast(text); tone(392, 0.18, { type: 'triangle', gain: 0.07 }); });
-}
+$('chip-nectar').addEventListener('click', () => {
+  ensureAudio();
+  const systems = level.systems || {};
+  toast(typeof systems.nectar === 'number'
+    ? `Nectar stock: ${state.nectar} of ${systems.nectar} left. Every turn of comb drinks one; sealing drinks none.`
+    : 'A sealed page: nectar stock will limit your turning in later frames.');
+  tone(392, 0.18, { type: 'triangle', gain: 0.07 });
+});
+$('chip-seal').addEventListener('click', () => {
+  ensureAudio();
+  if (state.sealsLeft === null) {
+    toast('A sealed page: wax seals will lock a cell fast in later frames.');
+    tone(392, 0.18, { type: 'triangle', gain: 0.07 });
+    return;
+  }
+  if (screen !== 'playing') return;
+  if (state.sealsLeft === 0) {
+    toast('No wax seals left on this frame.');
+    buzz();
+    return;
+  }
+  sealMode = !sealMode;
+  toast(sealMode
+    ? 'Wax in hand: tap the cell to seal it where it stands. Sealing is forever and costs one turn.'
+    : 'Wax put away. Taps turn comb again.');
+  tone(sealMode ? 523 : 392, 0.16, { type: 'triangle', gain: 0.08 });
+  refreshChips();
+});
+$('chip-season').addEventListener('click', () => {
+  ensureAudio();
+  const systems = level.systems || {};
+  const gusts = gustsOf(level);
+  if (typeof systems.deadline !== 'number' && !gusts.length) {
+    toast('A sealed page: the turning season will set deadlines in later frames.');
+  } else {
+    const cellNo = (id) => rotatableCells(level).findIndex((c) => c.id === id) + 1;
+    const gustText = gusts.map((g) => `gust knocks cell ${cellNo(g.cell)} at turn ${g.turn}`).join('; ');
+    toast(`The season ends at turn ${systems.deadline ?? level.budget}` +
+      (gustText ? `; ${gustText}. Sealed cells shrug the gust off.` : '.'));
+  }
+  tone(392, 0.18, { type: 'triangle', gain: 0.07 });
+});
 
 function bindSettings() {
   $('set-volume').value = settings.volume;
@@ -1413,6 +1706,16 @@ function animate() {
       const sc = 1 + Math.sin(view.pop * Math.PI) * 0.07;
       view.group.scale.setScalar(sc);
     }
+    if (view.gustMark && view.gustMark.visible) {
+      view.gustMark.rotation.z = elapsed * 2.6;
+      const gs = 1 + Math.sin(elapsed * 5.2) * 0.14;
+      view.gustMark.scale.setScalar(gs);
+    }
+    if (view.sealCap && view.sealCap.visible && view.sealPop > 0) {
+      view.sealPop = Math.max(0, view.sealPop - dt * 3.4);
+      const ss = 1 + Math.sin(view.sealPop * Math.PI) * 0.45;
+      view.sealCap.scale.setScalar(ss);
+    }
     // Honey wave arrival / drain departure.
     if (view.wetAt >= 0 && elapsed >= view.wetAt) {
       view.wetAt = -1;
@@ -1440,6 +1743,7 @@ function animate() {
     const cell = selectedCell();
     const view = cell ? cellViews.get(cell.id) : null;
     selectionRing.visible = screen === 'playing' && !!view;
+    selectionRing.material.color.setHex(sealMode ? 0xc1663e : 0xb96f0d);
     if (view) {
       selectionRing.position.x = view.x;
       selectionRing.position.y = view.y;
@@ -1504,6 +1808,12 @@ window.__beekeepers = {
     rots: { ...state.rots },
     selected: selectedCell() ? selectedCell().id : null,
     hovered: hoveredId,
+    nectar: state.nectar,
+    sealsLeft: state.sealsLeft,
+    sealed: [...state.sealed],
+    sealMode,
+    deadline: (level.systems && level.systems.deadline) || null,
+    gusts: gustsOf(level).map((g, i) => ({ ...g, fired: state.gustsFired.includes(i) })),
     beesGathered: bees.filter((b) => b.gather).length,
     queuedTurns: [...cellViews.values()]
       .reduce((n, v) => n + v.tweenQueue.length + (v.tween ? 1 : 0), 0),

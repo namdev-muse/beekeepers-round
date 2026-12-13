@@ -1,4 +1,4 @@
-/* The Beekeeper's Round v0.3.0 — custom apiary UI kit.
+/* The Beekeeper's Round v0.4.0 — custom apiary UI kit.
    Cream ledger paper, weathered hive timber, amber wax seals,
    sage and terracotta. Nothing here is a stock panel: panels are
    ledger sheets pinned in a timber frame, buttons are wax seals
@@ -113,6 +113,27 @@ body.large-text { font-size: 21px; }
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 .chip:hover, .chip:focus-visible { transform: translateY(-2px); filter: brightness(1.07); outline: none; }
+/* Live system chips: nectar meter fills the comb cell, the seal
+   chip arms like a wax stamp, low stock warns in terracotta. */
+.chip-live {
+  color: var(--ink); font-weight: 700;
+  background: linear-gradient(90deg, #f5b93f var(--fill, 100%), #e8d5a8 var(--fill, 100%));
+  box-shadow: inset 0 0 0 2px rgba(185, 111, 13, 0.35);
+}
+.chip-seal { background: radial-gradient(circle at 38% 32%, #ffd97a, var(--amber) 62%, var(--amber-deep)); }
+.chip-armed {
+  color: var(--cream); transform: translateY(-2px) scale(1.06);
+  background: radial-gradient(circle at 38% 32%, #e08a5a, var(--terracotta) 62%, #9a4a28);
+  box-shadow: 0 4px 12px rgba(154, 74, 40, 0.55);
+}
+.chip-low { color: #8a2f14; animation: chip-low-pulse 0.9s ease-in-out infinite; }
+@keyframes chip-low-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.22); } }
+.system-line {
+  margin-top: 8px; font-size: 0.88em; line-height: 1.35; color: var(--terracotta);
+  font-weight: 700;
+}
+.system-line:empty { display: none; }
+.ledger-row.wasp-row .state { color: #8a2f14; }
 .hint { margin-top: 10px; font-style: italic; color: var(--ink-soft); font-size: 0.92em; line-height: 1.35; }
 #controls-line {
   position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 10;

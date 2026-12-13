@@ -5,12 +5,14 @@ are all askew: turn the comb cells one tap at a time and channel the
 honey from the hive entrance to every brood and flower cell — before
 your turns on the round run out.
 
-> **Status: v0.3.0 (M3), live.** Play it at
+> **Status: v0.4.0 (M4), live.** Play it at
 > https://namdev-muse.github.io/beekeepers-round/ — a 12-hour sprint
-> (game #43). Twelve hives on the round, feel & juice pass landed.
+> (game #43). Twelve hives, depth systems bound: nectar, wax
+> seals, season gusts and wasp holes.
 
 ![Menu over the sunlit apiary](docs/screenshots/menu-1280x720.png)
 ![Honey flowing through the comb](docs/screenshots/gameplay-1280x720.png)
+![Wasp hole under the Long Frame](docs/screenshots/hive7-wasp-1280x720.png)
 
 ## How to play
 
@@ -28,22 +30,32 @@ your turns on the round run out.
 - A **tee cell** forks the honey two ways, a **threefold cell**
   opens every other edge, and a **cross comb** feeds four ways.
   **Decoy frames** carry channels that lead nowhere worth going.
-- `R` fresh frame · `P` pause · `M` mute.
+- **Nectar stock** (hive 4+): every turn of comb drinks one
+  nectar. Run dry and the round ends.
+- **Wax seals + the gust** (hive 5+): at a named turn a gust
+  knocks a named cell back two steps. Seal it first (seal chip
+  then tap, `S`, or right-click) and it holds — one turn, no
+  nectar, but a sealed cell never turns again. Fixing a gusted
+  cell costs two turns and two nectar, so the stock decides.
+- **The turning season** (hive 6+): a deadline turn ends the
+  round, budget or no budget; the sun drops as it nears.
+- **Wasp holes** (hive 7+): honey channelled in leaks the round
+  away, so the order you turn cells in is a decision too.
+- `S` seal chosen cell · `R` fresh frame · `P` pause · `M` mute.
 
 Twelve hives, teaching by doing: straight + bend basics, the tee
 split, decoy frames, then a rising curve — Clover Bend, the Forked
 Meadow, Queen's Stair, the Long Frame, the Cross Comb, the
 Threefold Cell, the Decoy Apiary, the Keeper's Knot and the
 Keeper's Round. Pars run 10 / 12 for the teaching pair, then rise
-strictly 14 → 23 from hive 3, certified by an exact solver in the
-test suite; random / one-strategy bots are asserted to fail every
-hive, and every rotatable cell is load-bearing.
-
-Sealed pages of the ledger — **nectar stock** (turning drinks a
-limited stock), **wax seals** (lock a cell fast) and the **turning
-season** (deadline turns, wasp holes) — are defined and unit-tested
-in the sim, seeded with per-frame figures on the ledger chips, and
-bind into hives at M4.
+strictly 14 → 25 from hive 3 — par counts the turns the systems
+force (rotations + seals) and is certified by an exact solver that
+also constructs a wasp-safe action order. Random, one-strategy and
+never-seal bots are asserted to fail where the systems bind, every
+rotatable cell is load-bearing, and ablation tests prove each
+system changes optimal play: the fix-the-gust route starves on
+exact nectar, a slow route fails the season but wins without it,
+and naive cell-order play leaks into the wasp hole on hive 9.
 
 ## Tech
 
